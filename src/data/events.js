@@ -2,6 +2,30 @@
 // requiredAction 指定在哪些操作后可能触发；不指定则所有操作后都可能触发
 export const randomEvents = [
   {
+    id: "event_1",
+    title: "课堂小插曲",
+    description: "上课时，后排传来一阵压不住的笑声。你停下板书回头看，孙浩宇正捂着嘴憋笑，眼睛往窗外瞟——窗台上落了只鸟，正歪着头啄玻璃。",
+    requiredAction: ["observe"],
+    involvedStudents: [12],
+    choices: [
+      {
+        text: "让他站起来，把刚才逗笑大家的事讲清楚",
+        result: "孙浩宇磨磨蹭蹭站起来，一本正经地说那鸟长得像数学符号。全班笑成一片，你也被气笑了。让他讲完坐下，课堂气氛反而松快了些。",
+        effect: { cohesion: 2, insightExp: 1, studentMental: 1 }
+      },
+      {
+        text: "瞪他一眼，继续讲课",
+        result: "你瞪了他一眼，没多纠缠，接着讲题。孙浩宇缩了缩脖子，安静了半节课，后半节又有点坐不住了。",
+        effect: { management: 1, studentMental: -1 }
+      },
+      {
+        text: "课后叫他到办公室聊聊",
+        result: "下课后你把他叫到办公室。他嬉皮笑脸地认错，说就是看大家太困想提提神。你让他把心思放回课堂，他满口答应。",
+        effect: { insightExp: 2, management: 1 }
+      }
+    ]
+  },
+  {
     id: "event_2",
     title: "作业风波",
     description: "收作业的时候，你发现有好几个学生没交，其中包括陈浩然和张昊天。",
@@ -478,6 +502,53 @@ export const negativeEvents = [
         text: "这次算了，下不为例",
         result: "你没追究，只是提醒大家下次记得交。但第二周，没交作业的人更多了。",
         effect: { classGrades: -2, cohesion: -3 }
+      }
+    ]
+  },
+  {
+    id: "neg_cheat",
+    title: "小测作弊",
+    description: "随堂小测时，你从黄诗琪的桌缝里看到一张折得很小的纸条。她抬头对上你的目光，脸色一下白了，手忙脚乱地把纸条往袖子里塞。",
+    involvedStudents: [7],
+    choices: [
+      {
+        text: "课后单独谈话，不公开",
+        result: "下课后你把她叫到办公室。她一开始还嘴硬，后来红着眼圈承认是怕考不好被家里说。你没收了纸条，没有声张。",
+        effect: { insightExp: 2, trust: { 7: 2 }, studentMental: -1 }
+      },
+      {
+        text: "当场没收，全班点名批评",
+        result: "你当众收了她的纸条，点名批评。她脸涨得通红，伏在桌上哭了半节课，下课都没抬头。",
+        effect: { management: 2, studentMental: -4, cohesion: -2 }
+      },
+      {
+        text: "假装没看见，考完再说",
+        result: "你走开了。这次小测她抄了个不错的分数，但你看得出来，她整节课都坐立不安。",
+        effect: { classGrades: -1, studentMental: -2 }
+      }
+    ]
+  },
+  {
+    id: "neg_phone",
+    title: "上课玩手机",
+    description: "晚自习你在走廊巡视，透过窗户看见孙浩宇低着头，桌肚里亮着一小块屏幕。他时不时抬头瞄一眼门口，没发现你。",
+    requiredAction: ["observe"],
+    involvedStudents: [12],
+    choices: [
+      {
+        text: "进去收走手机，让他下课来领",
+        result: "你推门进去，他手忙脚乱地塞手机，被你的眼神定住。你伸出手，他磨磨蹭蹭交出来。下课后他追到办公室，好话说了一箩筐。",
+        effect: { management: 2, studentMental: -1 }
+      },
+      {
+        text: "当众批评，杀一儆百",
+        result: "你当场点了他，让他把手机交上来并写了检讨。教室里安静了不少，但你能感觉到几道目光躲着你。",
+        effect: { management: 3, cohesion: -2, studentMental: -2 }
+      },
+      {
+        text: "先记下，课后单独提醒",
+        result: "你没当场点破，只在课后提醒了他一句。孙浩宇嘿嘿笑着保证没有下次，至于有没有，你也没把握。",
+        effect: { insightExp: 1, trust: { 12: 2 } }
       }
     ]
   }

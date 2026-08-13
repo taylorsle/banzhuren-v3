@@ -164,7 +164,8 @@ export function createPact(state, pactData) {
     targetExamIndex: pactData.targetExamIndex,
     condition: pactData.condition,
     startWeek: state.weekIndex,
-    status: 'active',  // active | pending_review | fulfilled | broken | continued | ended
+    // 无条件约定（targetExamIndex 为 null）创建即视为已生效的持续约定，避免在考试后因 targetExamIndex 不匹配而永不结算
+    status: (pactData.subtype === 'unconditional' || !pactData.condition) ? 'continued' : 'active',
     ongoingEffect: pactData.ongoingEffect || null,
     history: [{ week: state.weekIndex, action: 'created' }]
   };

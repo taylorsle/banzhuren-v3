@@ -241,7 +241,7 @@ export default {
     if (devPath.path === 'undecided' && devPath.pathTalkCount >= 2 && trust >= 50) {
       if (!topics.some(t => t.id === 'path_guide_generic')) {
         topics.push({
-          id: 'path_guide_generic', name: '帮 TA 理清未来方向',
+          id: 'path_guide_generic', name: '帮他/她理清未来方向',
           type: 'path_guide', pathRelated: true, locked: false
         });
       }
@@ -522,7 +522,7 @@ export default {
           responses: [
             {
               studentLine: '嘿嘿，老师我错了……下次一定改！',
-              reaction: '他嬉皮笑脸地认错，但你知道，他 probably 转头就忘了。',
+              reaction: '他嬉皮笑脸地认错，但你知道，他大概转头就忘了。',
               effect: { trust: -2, mental: -1, grades: 1 }
             },
             {
@@ -2124,7 +2124,7 @@ export default {
     study_method: [
       { playerLine: '你的学习方法一直很好，能分享一下吗？', responses: [
         { studentLine: '也没什么特别的……就是多做题多总结。', reaction: '他谦虚地说着，但你注意到他桌上的笔记本写得密密麻麻。', effect: { trust: 2, mental: 1, grades: 1 } },
-        { studentLine: '其实我有个错题本，每科一本。我觉得把错题吃透比刷新题更有用。', reaction: '他说起学习方法来头头是道，眼神比平时亮了許多。', effect: { trust: 5, mental: 2, grades: 3 } },
+        { studentLine: '其实我有个错题本，每科一本。我觉得把错题吃透比刷新题更有用。', reaction: '他说起学习方法来头头是道，眼神比平时亮了许多。', effect: { trust: 5, mental: 2, grades: 3 } },
         { studentLine: '老师……其实我最近感觉遇到了瓶颈，怎么刷题都提不上去。', reaction: '他难得地露出了苦恼的表情。你知道，对努力型学生来说，瓶颈比失败更折磨人。', effect: { trust: 10, mental: -1, grades: 2 } }
       ]},
     ],
@@ -2453,7 +2453,7 @@ export default {
       },
 
       // 8. 王博文 + 润喉糖（透明人的笨拙关心，会害羞到爆炸）
-      '8_event_throat_lozenge': {
+      '8_event_chain_throat_lozenge': {
         playerLine: '讲台上的润喉糖……是你放的吧？谢谢你。',
         response: {
           studentLine: '啊！老师……那个……您、您嗓子哑了……我妈给我的，说、说挺好使的……我就……',
@@ -2962,11 +2962,11 @@ export default {
   // 通用路径引导话题（所有学生共享）
   pathGuideTopics: {
     'path_guide_generic': {
-      id: 'path_guide_generic', name: '帮 TA 理清未来方向', pathRelated: true,
+      id: 'path_guide_generic', name: '帮他/她理清未来方向', pathRelated: true,
       responses: [
-        { studentLine: '未来？……没想过。走一步看一步呗。', reaction: 'TA的语气里带着迷茫，你意识到这个孩子需要有人帮TA理清方向。', effect: { trust: 2, mental: 1 } },
-        { studentLine: '老师，您说我以后做什么比较好？', reaction: 'TA抬起头认真地看着你——这是第一次主动向你寻求人生建议。', effect: { trust: 5, mental: 2 } },
-        { studentLine: '其实我有时候会想……但想了又觉得，像我这样的人，能有什么选择呢。', reaction: 'TA的声音低了下去。你听出了那句话背后的含义——TA不是没有想法，是不敢想。', effect: { trust: 8, mental: 3 } }
+        { studentLine: '未来？……没想过。走一步看一步呗。', reaction: '他/她的语气里带着迷茫，你意识到这个孩子需要有人帮他/她理清方向。', effect: { trust: 2, mental: 1 } },
+        { studentLine: '老师，您说我以后做什么比较好？', reaction: '他/她抬起头认真地看着你——这是第一次主动向你寻求人生建议。', effect: { trust: 5, mental: 2 } },
+        { studentLine: '其实我有时候会想……但想了又觉得，像我这样的人，能有什么选择呢。', reaction: '他/她的声音低了下去。你听出了那句话背后的含义——他/她不是没有想法，是不敢想。', effect: { trust: 8, mental: 3 } }
       ],
       options: [
         { text: '不用急，我们慢慢聊', pathEffect: null, effects: { trust: 2, mental: 2 } },
@@ -2977,9 +2977,9 @@ export default {
     'path_guide_deep': {
       id: 'path_guide_deep', name: '你觉得以后想做什么？', pathRelated: true,
       responses: [
-        { studentLine: '我……其实有过一些想法。但我不敢说出来，怕被笑。', reaction: 'TA的眼神闪烁，你能感觉到那扇紧闭的门后面藏着真正的梦想。', effect: { trust: 5, mental: 2 } },
-        { studentLine: '老师，如果我说了，您不会觉得我在做梦吗？', reaction: 'TA小心翼翼地看着你，像是随时准备缩回去的蜗牛。', effect: { trust: 8, mental: 3 } },
-        { studentLine: '……我想好了。虽然还不确定能不能做到，但我想试试。', reaction: 'TA的声音虽然很轻，但眼神里有了光。你知道，TA终于准备好面对自己了。', effect: { trust: 12, mental: 6 } }
+        { studentLine: '我……其实有过一些想法。但我不敢说出来，怕被笑。', reaction: '他/她的眼神闪烁，你能感觉到那扇紧闭的门后面藏着真正的梦想。', effect: { trust: 5, mental: 2 } },
+        { studentLine: '老师，如果我说了，您不会觉得我在做梦吗？', reaction: '他/她小心翼翼地看着你，像是随时准备缩回去的蜗牛。', effect: { trust: 8, mental: 3 } },
+        { studentLine: '……我想好了。虽然还不确定能不能做到，但我想试试。', reaction: '他/她的声音虽然很轻，但眼神里有了光。你知道，他/她终于准备好面对自己了。', effect: { trust: 12, mental: 6 } }
       ]
     }
   },

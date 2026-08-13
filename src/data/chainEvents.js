@@ -11,6 +11,7 @@ export const chainTriggerEvents = {
     type: 'throat_lozenge',
     triggerWeek: 3,
     condition: null,
+    involvedStudents: [8],
     title: '讲台上的润喉糖',
     segs: [
       { type: 'scene', text: '—— 教室 · 周三早读前 ——' },
@@ -93,7 +94,7 @@ export const chainTriggerEvents = {
 // key 规则：
 //   第一次验证(stage 1)：${type}_${branch}_s1  （branch: dared/silent 或 ok/failed）
 //   第二次验证(stage 2)：${type}_${secondChoice}_${branch}_s2
-const chainFollowupEvents = {
+export const chainFollowupEvents = {
 
   // ========== 润喉糖 W5 验证 ==========
 
@@ -362,6 +363,84 @@ const chainFollowupEvents = {
           text: '不着急，有些关系需要时间。',
           result: '你没再提。润喉糖的事就这么过去了，像很多高中里的小事一样，没有下文，但你记得那盒糖。',
           effect: {
+            endChain: true
+          }
+        }
+      ]
+    }
+  },
+
+  // D. 释放善意（少布置一张卷子）→ 验证善意是否被回应
+  throat_lozenge_kindness_ok_s2: {
+    id: 'chain_throat_kindness_ok_s2',
+    title: '一张纸条',
+    segs: [
+      { type: 'scene', text: '—— 办公室 · 课间 ——' },
+      { type: 'narrator', text: '这周你少布置了一张卷子。第二天讲台上多了张纸条，压在粉笔盒下面。展开来还是那三个字的笔迹，这次写的是："老师，谢谢您少布置作业。"' },
+      { type: 'narrator', text: '没有署名。你抬头扫了一眼教室，没人往这边看，但前排有两个女生交换了下眼神，又飞快低下头。' }
+    ],
+    choice: {
+      prompt: '你怎么回应？',
+      options: [
+        {
+          text: '在课上轻描淡写地提一句「谢谢你们的纸条」。',
+          result: '你在讲题间隙说了句"纸条我看到了，谢谢"。教室里安静了一秒，有人偷偷笑了一下。你知道，话匣子开了一条缝。',
+          effect: {
+            cohesion: 2,
+            endChain: true
+          }
+        },
+        {
+          text: '没声张，把纸条收了起来。',
+          result: '你把纸条夹进教案里，什么也没说。有些感谢，不回应也是一种回应。',
+          effect: {
+            cohesion: 1,
+            endChain: true
+          }
+        },
+        {
+          text: '借机再补一句「还有什么想法，可以直接来说」。',
+          result: '你补了一句。没人当场接话，但那天课间，有个学生磨蹭到讲台前，问了一道题。',
+          effect: {
+            cohesion: 2,
+            trustMap: { 3: 1 },
+            endChain: true
+          }
+        }
+      ]
+    }
+  },
+  throat_lozenge_kindness_failed_s2: {
+    id: 'chain_throat_kindness_failed_s2',
+    title: '没有回应',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 课间 ——' },
+      { type: 'narrator', text: '你少布置了一张卷子，教室里安静了一下，也只是安静了一下。第二天讲台上什么都没有，和往常一样。' },
+      { type: 'narrator', text: '那盒润喉糖之后再没有出现过。早读时你扫过讲台，粉笔盒压得整整齐齐，抽屉里也没有新纸条。' }
+    ],
+    choice: {
+      prompt: '你心想——',
+      options: [
+        {
+          text: '不着急，有些关系急不来。',
+          result: '你没再提。照常上课，照常改作业，把这件事轻轻放下了。',
+          effect: {
+            endChain: true
+          }
+        },
+        {
+          text: '在班会上留一句「有什么想法都可以写纸条给我」。',
+          result: '你留了一句话。第二天讲台上还是空的，但几天后，你抽屉里多了一封没署名的信，写了点无关紧要的小事。',
+          effect: {
+            cohesion: 1,
+            endChain: true
+          }
+        },
+        {
+          text: '翻一翻这周的班级日志，看看是不是哪里做得不够。',
+          result: '你翻了一遍班级日志，没看出什么。也许"少布置一张卷子"并不是他们想要的。',
+          effect: {
+            insightExp: 1,
             endChain: true
           }
         }

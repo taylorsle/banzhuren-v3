@@ -23,7 +23,7 @@ export const actions = [
     description: "认真批改学生作业，了解每个人的薄弱点。",
     icon: "check",
     cost: { ap: 2 },
-    effect: { classGrades: 2, insightExp: 1, teachingExp: 1 },
+    effect: { classGrades: 1, insightExp: 1, teachingExp: 1 },
     category: "教学"
   },
   {

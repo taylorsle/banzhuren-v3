@@ -1,5 +1,5 @@
 // 主应用组件（周制行动点版）
-import React, { useState, useEffect, useCallback, useRef } from 'react'
+import React, { useState, useCallback, useRef } from 'react'
 import GameState from '../game/gameState.js'
 import GameData from '../data/gameData.js'
 import UnlockSystem from '../game/unlockSystem.js'
@@ -16,31 +16,9 @@ import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.
 
 function App() {
   const [gameState, setGameState] = useState(GameState.getInitialState());
-  const [showOpening, setShowOpening] = useState(false);
+  const [showOpening, setShowOpening] = useState(true);
   const [selectedStudentId, setSelectedStudentId] = useState(null);
 
-  // 调试：自动关闭考试弹窗（考试弹窗关闭按钮有bug，临时方案）
-  useEffect(() => {
-    if (gameState.phase === 'exam') {
-      setTimeout(() => {
-        setGameState(prev => {
-          let next = { ...prev, phase: 'playing' };
-          if (examResults) {
-            next = GameState.saveExamResult(next, examResults);
-          }
-          if (next.examCount >= 8) {
-            const ending = GameState.checkEnding(next);
-            if (ending) {
-              next.phase = 'ending';
-              next.ending = ending;
-            }
-          }
-          return next;
-        });
-        setExamResults(null);
-      }, 3000);
-    }
-  }, [gameState.phase]);
   const [showSaveModal, setShowSaveModal] = useState(false);
   const [saveModalMode, setSaveModalMode] = useState('save');
   const [examResults, setExamResults] = useState(null);
@@ -56,10 +34,6 @@ function App() {
 
   // 开始游戏
   const handleStartGame = useCallback((playerName, subjectId, classCategory) => {
-    var div = document.createElement('div');
-    div.style.cssText = 'position:fixed;top:60px;left:0;z-index:99999;background:green;color:white;padding:10px;';
-    div.textContent = 'handleStartGame CALLED';
-    document.body.appendChild(div);
     setGameState(prev => {
       let next = { ...prev };
       next = GameState.setPlayerName(next, playerName);
@@ -161,10 +135,6 @@ function App() {
 
   // 处理周叙事中的内联选项
   const handleWeekChoice = useCallback((choiceIndex) => {
-    var div = document.createElement('div');
-    div.style.cssText = 'position:fixed;top:160px;left:0;z-index:99999;background:cyan;color:black;padding:10px;';
-    div.textContent = 'HANDLE_WEEK_CHOICE_CALLED, index=' + choiceIndex;
-    document.body.appendChild(div);
     setGameState(prev => GameState.handleWeekChoice(prev, choiceIndex));
   }, []);
 
@@ -211,29 +181,19 @@ function App() {
       });
       return;
     }
+    if (actionId === 'class_meeting') {
+      setGameState(prev => GameState.startClassMeeting(GameState.performWeeklyAction(prev, actionId)));
+      return;
+    }
 
-    // 其他操作（批改作业、班会）：直接扣 AP + 应用效果
+    // 其他操作（批改作业）：直接扣 AP + 应用效果
     setGameState(prev => GameState.performWeeklyAction(prev, actionId));
   }, [gameState.phase, gameState.actionPoints, gameState.classMeetingThisWeek, showToast]);
 
   // ========== 推进到下周（从中央区域触发） ==========
   const handleAdvanceWeek = useCallback(() => {
     if (gameState.phase !== 'playing') return;
-    try {
-      setGameState(prev => {
-        const next = GameState.advanceWeek(prev);
-        var div = document.createElement('div');
-        div.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:green;color:white;padding:10px;max-width:100%;white-space:pre-wrap;';
-        div.textContent = 'ADVANCE_WEEK_RESULT: phase=' + next.phase + ', week=' + next.weekIndex + ', storyLogLen=' + (next.storyLog?.length || 0);
-        document.body.appendChild(div);
-        return next;
-      });
-    } catch (e) {
-      var div = document.createElement('div');
-      div.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:red;color:white;padding:10px;max-width:100%;';
-      div.textContent = 'ADVANCE_WEEK_ERROR: ' + e.message;
-      document.body.appendChild(div);
-    }
+    setGameState(prev => GameState.advanceWeek(prev));
   }, [gameState.phase]);
 
   // ========== 谈心流程 ==========
@@ -317,10 +277,6 @@ function App() {
 
   // 关闭考试结果
   const handleCloseExam = useCallback(() => {
-    var div = document.createElement('div');
-    div.style.cssText = 'position:fixed;top:200px;left:0;z-index:99999;background:lime;color:black;padding:10px;';
-    div.textContent = 'HANDLE_CLOSE_EXAM_CALLED';
-    document.body.appendChild(div);
     setGameState(prev => {
       let next = { ...prev, phase: 'playing' };
       if (examResults) {
@@ -399,30 +355,9 @@ function App() {
 
   return (
     <div className="app-container">
-      {/* 调试信息 */}
-      <div style={{ position: 'fixed', top: '40px', left: '0', zIndex: 99999, background: 'yellow', color: 'black', padding: '5px', fontSize: '12px' }}>
-        PHASE: {gameState.phase} | SHOW_OPENING: {String(showOpening)} | WEEK: {gameState.weekIndex}
-        <button onClick={() => {
-          var div = document.createElement('div');
-          div.style.cssText = 'position:fixed;top:80px;left:0;z-index:99999;background:purple;color:white;padding:10px;';
-          div.textContent = 'DEBUG BUTTON CLICKED';
-          document.body.appendChild(div);
-          handleAdvanceWeek();
-        }} style={{ marginLeft: '10px', padding: '2px 8px' }}>调试推进</button>
-      </div>
       {/* 开场画面 */}
       {showOpening && (
-        <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, background: 'blue', zIndex: 99997, display: 'flex', alignItems: 'center', justifyContent: 'center', color: 'white', fontSize: '30px' }}>
-          TEST OPENING SCREEN
-          <button onClick={(e) => {
-            e.stopPropagation();
-            var div = document.createElement('div');
-            div.style.cssText = 'position:fixed;top:60px;left:0;z-index:99999;background:green;color:white;padding:10px;';
-            div.textContent = 'BUTTON CLICKED';
-            document.body.appendChild(div);
-            handleStartGame('叶无忧', 'math', 'li');
-          }} style={{ marginLeft: '20px', padding: '10px 20px', fontSize: '20px' }}>开始游戏</button>
-        </div>
+        <OpeningScreen onStart={handleStartGame} />
       )}
 
       {/* 结局画面 */}

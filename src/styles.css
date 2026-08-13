@@ -17,18 +17,22 @@
   --text-ink: #3A2E1F;
   --text-ink-light: #5C4A32;
   --text-muted: #8B7A5E;
-  --text-faint: #A89878;
+  --text-faint: #8F7F63;
+  --text-primary: var(--text-ink);
+  --text-secondary: var(--text-muted);
 
   /* 强调色 */
   --accent-red: #B5493B;       /* 红笔批改色 */
   --accent-blue: #4A6B8A;      /* 粉笔蓝 */
   --accent-green: #5B7553;     /* 黑板绿 */
   --accent-gold: #C49A4A;      /* 金色/荣誉 */
+  --accent: var(--accent-red); /* 通用强调色别名（考试确认按钮等） */
 
   /* 边框色 */
   --border-light: #D4C49A;
   --border-medium: #C4B080;
   --border-dark: #A89060;
+  --border-color: var(--border-medium);
 
   /* 状态色 */
   --mental-color: #6B8FAE;     /* 精神力 - 蓝色 */
@@ -308,6 +312,10 @@ body::before {
   background: linear-gradient(90deg, #D49560, #C47D4A);
 }
 
+.status-fill.ap {
+  background: linear-gradient(90deg, #D4A55F, #C49A4A);
+}
+
 /* 能力等级 */
 .ability-list {
   display: flex;
@@ -499,6 +507,97 @@ body::before {
 .student-impression.unknown {
   color: var(--text-faint);
   font-style: italic;
+}
+
+/* ============================================
+   联系家长弹窗 - 补充样式
+   ============================================ */
+.student-list-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  font-family: 'Noto Sans SC', sans-serif;
+}
+
+.student-list-item:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-dark);
+}
+
+.student-list-item .student-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.student-list-item .student-name {
+  flex: none;
+  font-size: 14px;
+  color: var(--text-ink);
+}
+
+.student-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  font-family: 'Noto Sans SC', sans-serif;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.student-arrow {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--text-faint);
+}
+
+.student-arrow svg {
+  width: 16px;
+  height: 16px;
+}
+
+.talk-dialog-content {
+  min-height: 120px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+
+.modal-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--border-light);
+  background: var(--bg-panel);
+  border-radius: 0 0 8px 8px;
+}
+
+.btn-primary {
+  padding: 10px 28px;
+  background: var(--accent);
+  color: #fff;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  font-size: 14px;
+  font-family: 'Noto Sans SC', sans-serif;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.btn-primary:hover {
+  opacity: 0.88;
+  background: var(--accent-red);
 }
 
 /* ============================================
@@ -1139,7 +1238,6 @@ body::before {
   align-items: center;
   justify-content: center;
   z-index: 1000;
-  z-index: 200;
   animation: openingFade 1.5s ease;
 }
 
@@ -1744,11 +1842,11 @@ body::before {
     width: 100%;
   }
 
-  .left-sidebar {
+  .sidebar-left {
     width: 220px;
   }
 
-  .right-sidebar {
+  .sidebar-right {
     width: 240px;
   }
 
@@ -1779,7 +1877,7 @@ body::before {
     flex-direction: column;
   }
 
-  .left-sidebar {
+  .sidebar-left {
     width: 100%;
     max-height: 200px;
     overflow-y: auto;
@@ -1787,7 +1885,7 @@ body::before {
     border-bottom: 1px solid var(--border-light);
   }
 
-  .right-sidebar {
+  .sidebar-right {
     width: 100%;
     max-height: 300px;
     overflow-y: auto;
@@ -2105,8 +2203,17 @@ body::before {
   padding: 20px 0;
   font-size: 14px;
 }
-.time-weektype {
-  font-size: 12px;
-  color: var(--accent-blue, #2c5f8a);
-  margin-top: 2px;
+/* ============================================
+   按钮按压反馈（统一 active 状态）
+   ============================================ */
+.top-btn:active,
+.choice-btn:active,
+.event-choice-btn:active,
+.action-btn:active:not(:disabled),
+.opening-btn:active,
+.btn-primary:active,
+.modal-close:active,
+.summary-btn-restart:active,
+.summary-btn-close:active {
+  transform: translateY(1px);
 }

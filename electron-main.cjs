@@ -28,7 +28,7 @@ function createWindow() {
     win.show()
   })
 
-  if (isDev && process.env.DEV_SERVER) {
+  if (isDev) {
     win.loadURL('http://localhost:3000')
   } else {
     win.loadFile(path.join(__dirname, 'dist', 'index.html'))

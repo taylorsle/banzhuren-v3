@@ -11,6 +11,7 @@ import {
 } from '../data/pactSystem.js'
 import {
   chainTriggerEvents,
+  chainFollowupEvents,
   createChainState,
   checkChainEvents,
   applyChainChoice
@@ -68,6 +69,18 @@ function _pickEvent(state, pool, actionId) {
   );
   if (available.length === 0) return null;
   return available[Math.floor(Math.random() * available.length)];
+}
+
+// 统一事件查找池：随机事件 + 紧急事件 + 链式触发/后续事件
+// 用于谈心"追问"按 id 反查事件（标题 / involvedStudents），
+// 使链式事件（如润喉糖 chain_throat_lozenge）与紧急事件也能被命中
+function _getAllEvents() {
+  return [
+    ...(GameData.randomEvents || []),
+    ...(GameData.emergencyEvents || []),
+    ...Object.values(chainTriggerEvents || {}),
+    ...Object.values(chainFollowupEvents || {})
+  ];
 }
 
 // ============================================================
@@ -359,6 +372,8 @@ function _pickEmergencyEvent(state) {
 // AP 检查：当前操作是否可用
 function _canAffordAction(state, action) {
   if (!action || !action.cost) return false;
+  // 高考周（W40）禁用所有操作
+  if (state.weekIndex === 40) return false;
   const cost = action.cost;
   // AP 检查
   if (cost.ap > 0 && (state.actionPoints || 0) < cost.ap) return false;
@@ -400,6 +415,7 @@ export default {
       actionPoints: 14,         // 当前剩余 AP
       maxActionPoints: 14,      // 本周 AP 上限
       burnoutWeeks: 0,          // 班级心理低迷累计周数
+      teacherLowMentalWeeks: 0, // 老师精神低迷累计周数（<30）
       burnoutRisk: false,       // 是否触发心力交瘁结局（低迷累计 ≥3 周）
 
       // 班主任能力
@@ -441,7 +457,7 @@ export default {
       callParentState: null, // null 或 { step: 'select' | 'call', studentId: null, dialog: [], effect: null }
 
       // 游戏进度
-      phase: 'playing', // opening | playing | event | exam | talk | call_parent | ending
+      phase: 'opening', // opening | playing | event | exam | talk | call_parent | ending
       openingIndex: 0,
       storyLog: [],     // 已显示的剧情
       currentChoices: null,
@@ -563,14 +579,20 @@ export default {
     // 步骤 1：AP 清零
     newState.actionPoints = 0;
 
+    // 步骤 1.5：约定持续效果（少作业 → 成绩成长放缓、心理衰减放缓）
+    const pactEffects = getOngoingPactEffects(newState);
+    const homeworkLoad = pactEffects.homeworkLoad || null;
+    const pactGradePenalty = homeworkLoad === 'reduced' ? 0.5 : homeworkLoad === 'minimal' ? 1.0 : 0;
+    const pactMentalBonus = homeworkLoad === 'reduced' ? 0.3 : homeworkLoad === 'minimal' ? 0.5 : 0;
+
     // 步骤 2：教学自动结算（每周自动一次，不消耗 AP）
-    // 公式：classGrades += 1.5 + teaching * 0.5
-    const teachingDelta = 1.5 + (newState.teaching || 1) * 0.5;
+    // 公式：classGrades += 0.5 + teaching * 0.2 - 少作业成长惩罚
+    const teachingDelta = 0.5 + (newState.teaching || 1) * 0.2 - pactGradePenalty;
     newState.classGrades = _clamp(newState.classGrades + teachingDelta, 0, 100);
     newState.teachingExp = (newState.teachingExp || 0) + 2;
-    // 教学经验升级（25 经验升级，原 45 改为 25）
-    while (newState.teachingExp >= 25) {
-      newState.teachingExp -= 25;
+    // 教学经验升级（统一 45 经验升级）
+    while (newState.teachingExp >= 45) {
+      newState.teachingExp -= 45;
       newState.teaching = Math.min(10, (newState.teaching || 1) + 1);
       newState.storyLog = _trimLog([...newState.storyLog, {
         id: _uid('teach_up'),
@@ -580,7 +602,7 @@ export default {
     }
 
     // 步骤 3：学生状态自然变化
-    // 3a. 所有学生 mental -= 0.3
+    // 3a. 所有学生 mental -= 0.3（少作业约定可抵消部分衰减）
     // 3b. 所有学生 grades += 0.3
     // 3c. 若 cohesion < 30，额外 mental -= 0.5
     const extraMentalDecay = newState.cohesion < 30 ? 0.5 : 0;
@@ -588,7 +610,7 @@ export default {
       ...s,
       stats: {
         ...s.stats,
-        mental: _clamp(s.stats.mental - 0.3 - extraMentalDecay, 0, 100),
+        mental: _clamp(s.stats.mental - 0.3 - extraMentalDecay + pactMentalBonus, 0, 100),
         grades: _clamp(s.stats.grades + 0.3, 0, 100)
       }
     }));
@@ -668,6 +690,7 @@ export default {
     if (pactReq && !newState.eventHistory.includes(pactReq.id)) {
       // 记录到历史，避免重复触发
       newState.eventHistory = [...newState.eventHistory, pactReq.id];
+      newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
       pactReq.segs.forEach(seg => {
         narration.push({ kind: 'story', id: _uid('pact_req'), ...seg });
       });
@@ -687,6 +710,7 @@ export default {
       if (newState.eventHistory.includes(trigger.id)) return;
       if (trigger.condition && !trigger.condition(newState)) return;
       newState.eventHistory = [...newState.eventHistory, trigger.id];
+      newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
       trigger.segs.forEach(seg => {
         narration.push({ kind: 'story', id: _uid('chain_trig'), ...seg });
       });
@@ -714,6 +738,32 @@ export default {
           prompt: fu.choice.prompt,
           options: fu.choice.options
         });
+      }
+    }
+
+    // 5c4. 负面事件池接线：长期不管纪律且凝聚力偏低时，从负面事件池抽取事件压入叙事队列
+    if ((newState.daysSinceDiscipline || 0) >= 5 && (newState.cohesion || 50) < 60) {
+      const negCandidates = [];
+      ALL_ACTION_IDS.forEach(aid => {
+        (_negativeEventPool[aid] || []).forEach(e => {
+          if (!negCandidates.some(x => x.id === e.id)) negCandidates.push(e);
+        });
+      });
+      const negAvailable = negCandidates.filter(
+        e => !newState.eventHistory.includes(e.id) && (!e.condition || e.condition(newState))
+      );
+      if (negAvailable.length > 0) {
+        const negEvent = negAvailable[Math.floor(Math.random() * negAvailable.length)];
+        newState.eventHistory = [...newState.eventHistory, negEvent.id];
+        newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+        narration.push({ kind: 'story', id: _uid('neg_evt'), type: 'narrator', text: negEvent.description });
+        if (negEvent.choices) {
+          narration.push({
+            kind: 'choice', id: _uid('neg_choice'),
+            prompt: negEvent.title,
+            options: negEvent.choices
+          });
+        }
       }
     }
 
@@ -778,8 +828,10 @@ export default {
     newState.absoluteDay = (newState.absoluteDay || 1) + 7;
     newState.day = this._calculateDayForWeek(newState.weekIndex, newState.month);
 
-    // AP 重置：常规 14 / 寒假 8 / 高考 0（由 UI 层在 W40 处理）
-    if ([20, 21].includes(newState.weekIndex)) {
+    // AP 重置：常规 14 / 寒假 8 / 高考周 0
+    if (newState.weekIndex === 40) {
+      newState.maxActionPoints = 0;
+    } else if ([20, 21].includes(newState.weekIndex)) {
       newState.maxActionPoints = 8;
     } else {
       newState.maxActionPoints = 14;
@@ -790,14 +842,20 @@ export default {
     newState.weekday = 1;
     newState.timeSlotIndex = 0;
 
-    // 步骤 9：Burnout 判定（基于班级平均心理健康）
+    // 步骤 9：Burnout 判定（班级平均心理 < 45 连续 3 周，或老师精神 < 30 连续 2 周）
     const avgMentalHealth = newState.students.reduce((sum, s) => sum + (s.stats.mental || 0), 0) / newState.students.length;
-    if (avgMentalHealth < 40) {
+    if (avgMentalHealth < 45) {
       newState.burnoutWeeks = (newState.burnoutWeeks || 0) + 1;
-    } else if (avgMentalHealth >= 50) {
+    } else if (avgMentalHealth >= 55) {
       newState.burnoutWeeks = 0;
     }
-    newState.burnoutRisk = newState.burnoutWeeks >= 3;
+    // 老师精神连续低迷追踪
+    if ((newState.mental || 100) < 30) {
+      newState.teacherLowMentalWeeks = (newState.teacherLowMentalWeeks || 0) + 1;
+    } else {
+      newState.teacherLowMentalWeeks = 0;
+    }
+    newState.burnoutRisk = newState.burnoutWeeks >= 3 || newState.teacherLowMentalWeeks >= 2;
 
     // 步骤 10：结局检查（高考后）—— 若本周有考试则延后到考试结算后再判（避免跳过高考）
     if (!pendingExam && (newState.weekIndex > 40 || (newState.examCount && newState.examCount >= 8))) {
@@ -1054,18 +1112,21 @@ export default {
 
     // 应用效果
     const effect = action.effect || {};
+    // 谈心/联系家长/观察：效果由 endTalk / endCallParent / observeClass 对目标学生结算，
+    // 这里不重复执行 studentMental / studentObedience / insightExp 分支（避免作用域错误 + 洞察双算）
+    const isSpecialFlow = actionId === 'talk_student' || actionId === 'call_parent' || actionId === 'observe';
     if (effect.apGain) {
       newState.actionPoints = Math.min(newState.maxActionPoints || 10, newState.actionPoints + effect.apGain);
     }
     if (effect.classGrades) newState.classGrades = _clamp(newState.classGrades + effect.classGrades, 0, 100);
     if (effect.cohesion) newState.cohesion = _clamp(newState.cohesion + effect.cohesion, 0, 100);
-    if (effect.studentMental) {
+    if (effect.studentMental && !isSpecialFlow) {
       newState.students = newState.students.map(s => ({
         ...s,
         stats: { ...s.stats, mental: _clamp(s.stats.mental + effect.studentMental, 0, 100) }
       }));
     }
-    if (effect.studentObedience) {
+    if (effect.studentObedience && !isSpecialFlow) {
       newState.students = newState.students.map(s => ({
         ...s,
         stats: { ...s.stats, obedience: _clamp(s.stats.obedience + effect.studentObedience, 0, 100) }
@@ -1077,13 +1138,13 @@ export default {
     // 经验值
     if (effect.teachingExp) {
       newState.teachingExp = (newState.teachingExp || 0) + effect.teachingExp;
-      while (newState.teachingExp >= 25) {
-        newState.teachingExp -= 25;
+      while (newState.teachingExp >= 45) {
+        newState.teachingExp -= 45;
         newState.teaching = Math.min(10, (newState.teaching || 1) + 1);
         newState.storyLog = _trimLog([...newState.storyLog, { id: _uid('teach_up'), type: 'system', text: '【教学能力提升】' }]);
       }
     }
-    if (effect.insightExp) {
+    if (effect.insightExp && !isSpecialFlow) {
       newState.insightExp = (newState.insightExp || 0) + effect.insightExp;
       while (newState.insightExp >= 45) {
         newState.insightExp -= 45;
@@ -1132,6 +1193,16 @@ export default {
           type: 'narrator',
           text: narrative
         }]);
+      }
+    }
+
+    // 批改作业随机触发事件（~10%，接通随机事件池）
+    if (actionId === 'correct_homework' && Math.random() < 0.1) {
+      const event = _pickEvent(newState, _randomEventPool, 'correct_homework');
+      if (event) {
+        newState.currentEvent = event;
+        newState.phase = 'event';
+        return newState;
       }
     }
 
@@ -1258,7 +1329,6 @@ export default {
   // 开始谈心（打开学生选择列表）
   startTalk(state) {
     if (state.phase !== 'playing') return state;
-    if (state.mental < 20 || state.energy < 5) return state;
 
     return {
       ...state,
@@ -1396,8 +1466,7 @@ export default {
     let eventTitle = null;
     if (topicId.startsWith('event_')) {
       const eventId = topicId.replace(/^event_/, '');
-      const allEvents = GameData.randomEvents || [];
-      const evt = allEvents.find(e => e.id === eventId);
+      const evt = _getAllEvents().find(e => e.id === eventId);
       eventTitle = evt ? evt.title : null;
     }
 
@@ -1538,10 +1607,6 @@ export default {
         newState.talkHistory[studentId]._meta.pathTalkCount = pd.pathTalkCount;
       }
     }
-
-    // 扣除资源
-    newState.mental = Math.max(0, newState.mental - 20);
-    newState.energy = Math.max(0, newState.energy - 5);
 
     // 应用效果
     if (effect) {
@@ -1753,7 +1818,6 @@ export default {
   // 开始联系家长（打开学生选择列表）
   startCallParent(state) {
     if (state.phase !== 'playing') return state;
-    if (state.mental < 25 || state.energy < 5) return state;
 
     return {
       ...state,
@@ -1949,10 +2013,6 @@ export default {
     const { studentId, effect } = state.callParentState;
     let newState = { ...state };
 
-    // 扣除资源
-    newState.mental = Math.max(0, newState.mental - 25);
-    newState.energy = Math.max(0, newState.energy - 5);
-
     // 应用效果
     if (effect.trust) {
       const currentTrust = newState.trustMap[studentId] || 20;
@@ -2038,6 +2098,17 @@ export default {
 
     newState.storyLog = _trimLog([...newState.storyLog, ...callLogEntries]);
 
+    // 联系家长随机触发事件（~10%，接通随机事件池）
+    if (Math.random() < 0.1) {
+      const event = _pickEvent(newState, _randomEventPool, 'call_parent');
+      if (event) {
+        newState.currentEvent = event;
+        newState.phase = 'event';
+        newState.callParentState = null;
+        return newState;
+      }
+    }
+
     newState.phase = 'playing';
     newState.callParentState = null;
     return newState;
@@ -2056,12 +2127,8 @@ export default {
   // 观察班级
   observeClass(state) {
     if (state.phase !== 'playing') return state;
-    if (state.mental < 5) return state;
 
     let newState = { ...state };
-
-    // 扣除资源
-    newState.mental = Math.max(0, newState.mental - 5);
 
     // 调用解锁系统进行观察
     newState = UnlockSystem.observeStudents(newState);
@@ -2780,7 +2847,8 @@ export default {
   // 获取学生近期触发的事件（用于谈心选项差异化，仅返回最近 7 天内的事件）
   getStudentRecentEvents(state, studentId) {
     const events = [];
-    const allEvents = GameData.randomEvents || [];
+    // 统一事件查找池：随机事件 + 紧急事件 + 链式触发/后续事件
+    const allEvents = _getAllEvents();
     const eventDays = state.eventHistoryDays || [];
     // 使用 absoluteDay 避免跨月计算错误（旧存档可能用 day，做兼容处理）
     const currentAbsDay = state.absoluteDay || state.day || 0;
@@ -3251,6 +3319,7 @@ export default {
       // 记录到事件历史
       if (!newState.eventHistory.includes(pactCheck.followupEvent.id)) {
         newState.eventHistory = [...newState.eventHistory, pactCheck.followupEvent.id];
+        newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
       }
     }
 
@@ -3276,7 +3345,7 @@ export default {
       // 综合分：30%平时状态 + 70%高考实际成绩
       const finalScore = state.classGrades * 0.3 + gaokaoScore * 0.7;
       const cohesion = state.cohesion;
-      // 周制行动点版：burnout 判定用 burnoutRisk（班级心理低迷累计 ≥3 周）
+      // 周制行动点版：burnout 判定用 burnoutRisk（班级 avgMental 连续 3 周 < 45，或老师 mental 连续 2 周 < 30）
       const isBurnout = state.burnoutRisk === true;
 
       // ===== 第一步：判定主结局维度（成绩+凝聚力）=====
@@ -3419,8 +3488,8 @@ export default {
           }
         });
       }
-      // 兼容旧存档：daysSinceDiscipline 是按天递增，迁移到按周
-      if (save.absoluteDay && !save._migratedToWeekly) {
+      // 兼容旧存档：daysSinceDiscipline 是按天递增，迁移到按周（仅旧版日制存档无 weekIndex 时迁移）
+      if (save.absoluteDay && !save.weekIndex && !save._migratedToWeekly) {
         merged.daysSinceDiscipline = Math.floor((save.daysSinceDiscipline || 0) / 7);
         merged._migratedToWeekly = true;
       }

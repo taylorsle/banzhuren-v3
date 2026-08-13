@@ -377,10 +377,6 @@ function ExamResultModal({ results, examCount, onClose }) {
           <span className="modal-title">考试成绩</span>
           <button className="modal-close" onClick={(e) => {
             e.stopPropagation();
-            var div = document.createElement('div');
-            div.style.cssText = 'position:fixed;top:240px;left:0;z-index:99999;background:orange;color:white;padding:10px;';
-            div.textContent = 'MODAL_CLOSE_BUTTON_CLICKED';
-            document.body.appendChild(div);
             onClose();
           }}>
             {Icons.close}
@@ -503,10 +499,6 @@ function ExamResultModal({ results, examCount, onClose }) {
           <div style={{ textAlign: 'center', marginTop: '20px' }}>
             <button onClick={(e) => {
               e.stopPropagation();
-              var div = document.createElement('div');
-              div.style.cssText = 'position:fixed;top:280px;left:0;z-index:99999;background:purple;color:white;padding:10px;';
-              div.textContent = 'CONFIRM_BUTTON_CLICKED';
-              document.body.appendChild(div);
               onClose();
             }} style={{ padding: '10px 30px', fontSize: '16px', background: 'var(--accent)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
               确认
@@ -525,7 +517,7 @@ function OpeningScreen({ onStart }) {
   };
 
   return (
-    <div className="opening-screen" style={{ background: 'red', zIndex: 99998 }}>
+    <div className="opening-screen">
       <div className="opening-title">班主任模拟器</div>
       <div className="opening-subtitle">高三·那一年</div>
       <div className="opening-divider"></div>

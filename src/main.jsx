@@ -12,10 +12,7 @@ class ErrorBoundary extends React.Component {
     return { hasError: true, error };
   }
   componentDidCatch(error, errorInfo) {
-    var div = document.createElement('div');
-    div.style.cssText = 'position:fixed;top:0;left:0;z-index:99999;background:red;color:white;padding:10px;max-width:100%;white-space:pre-wrap;';
-    div.textContent = 'REACT_ERROR: ' + error.message + '\n' + (error.stack || '');
-    document.body.appendChild(div);
+    console.error('React render error:', error, errorInfo);
   }
   render() {
     if (this.state.hasError) {
