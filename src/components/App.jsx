@@ -353,8 +353,18 @@ function App() {
       {gameState.phase === 'ending' && gameState.ending && (
         <div className="ending-screen">
           <div className="ending-title">—— 结局 ——</div>
+          {(gameState.ending.prelude || []).map((seg, i) => (
+            seg.type === 'scene'
+              ? <div key={`p${i}`} className="ending-scene">{seg.text}</div>
+              : <p key={`p${i}`} className="ending-seg">{seg.text}</p>
+          ))}
           <div className="ending-name">{gameState.ending.name}</div>
           <div className="ending-description">{gameState.ending.description}</div>
+          {(gameState.ending.epilogue || []).map((seg, i) => (
+            seg.type === 'scene'
+              ? <div key={`e${i}`} className="ending-scene">{seg.text}</div>
+              : <p key={`e${i}`} className="ending-seg">{seg.text}</p>
+          ))}
           <button className="opening-btn" onClick={() => {
             setDisplayedStoryIds([]);
             setGameState(GameState.getInitialState());
