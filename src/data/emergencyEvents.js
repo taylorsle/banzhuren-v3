@@ -576,7 +576,7 @@ export const emergencyEvents = [
     choices: [
       {
         text: '进去讲了个段子提提神',
-        result: '你靠在门框上讲了个跟数学有关的冷笑话。几个人笑了，气氛活络了些。"行了，精神了吧？继续。"',
+        result: '你靠在门框上讲了个冷笑话。几个人笑了，气氛活络了些。"行了，精神了吧？继续。"',
         effect: { cohesion: 2, studentMental: 3 }
       },
       {

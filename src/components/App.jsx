@@ -33,12 +33,11 @@ function App() {
   }, []);
 
   // 开始游戏
-  const handleStartGame = useCallback((playerName, subjectId, classCategory) => {
+  const handleStartGame = useCallback((playerName, subjectId) => {
     setGameState(prev => {
       let next = { ...prev };
       next = GameState.setPlayerName(next, playerName);
       next = GameState.setPlayerSubject(next, subjectId);
-      next.classCategory = classCategory || 'li';
       // 重置周制状态
       next.weekIndex = 1;
       next.actionPoints = next.maxActionPoints || 14;
@@ -66,10 +65,7 @@ function App() {
     setGameState(prev => {
       let next = GameState.handleOpeningChoice(prev, choiceIndex);
       if (next.phase === 'opening' && next.openingIndex < GameData.openingScene.length) {
-        const scene = GameData.openingScene[next.openingIndex];
-        if (scene && scene.type !== 'choice' && scene.type !== 'name_input' && scene.type !== 'subject_choice') {
-          next = GameState.advanceOpening(next);
-        }
+        next = GameState.advanceOpening(next);
       }
       return next;
     });
@@ -82,10 +78,7 @@ function App() {
       next.openingIndex++;
       next.currentChoices = null;
       if (next.phase === 'opening' && next.openingIndex < GameData.openingScene.length) {
-        const scene = GameData.openingScene[next.openingIndex];
-        if (scene && scene.type !== 'choice' && scene.type !== 'name_input' && scene.type !== 'subject_choice') {
-          next = GameState.advanceOpening(next);
-        }
+        next = GameState.advanceOpening(next);
       }
       return next;
     });
@@ -98,10 +91,7 @@ function App() {
       next.openingIndex++;
       next.currentChoices = null;
       if (next.phase === 'opening' && next.openingIndex < GameData.openingScene.length) {
-        const scene = GameData.openingScene[next.openingIndex];
-        if (scene && scene.type !== 'choice' && scene.type !== 'name_input' && scene.type !== 'subject_choice') {
-          next = GameState.advanceOpening(next);
-        }
+        next = GameState.advanceOpening(next);
       }
       return next;
     });
@@ -543,6 +533,7 @@ function App() {
         <ExamResultModal
           results={examResults}
           examCount={gameState.examCount}
+          classCategory={gameState.classCategory}
           onClose={handleCloseExam}
         />
       )}

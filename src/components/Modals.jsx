@@ -306,7 +306,7 @@ function SaveModal({ mode, onClose, onSave, onLoad }) {
                       <span className="save-slot-date">{formatDate(save.savedAt)}</span>
                     </div>
                     <div className="save-slot-detail">
-                      班级凝聚力: {save.cohesion} · 学业水平: {save.classGrades}
+                      班级凝聚力: {Math.round(save.cohesion || 0)} · 学业水平: {Math.round(save.classGrades || 0)}
                     </div>
                   </>
                 )}
@@ -350,7 +350,7 @@ function EventModal({ event, onChoice }) {
 }
 
 // 月考结果弹窗
-function ExamResultModal({ results, examCount, onClose }) {
+function ExamResultModal({ results, examCount, classCategory, onClose }) {
   if (!results) return null;
 
   const examName = results.examName || `第${examCount}次考试`;
@@ -384,7 +384,7 @@ function ExamResultModal({ results, examCount, onClose }) {
         </div>
         <div className="modal-body">
           <div className="exam-result-title">{examName}</div>
-          <div className="exam-result-subtitle">高三（7）班 · 物化生组合</div>
+          <div className="exam-result-subtitle">高三（7）班 · {classCategory === 'wen' ? '政史地组合' : '物化生组合'}</div>
 
           {/* 班级统计概览 */}
           <div className="exam-stats">
@@ -530,9 +530,8 @@ function OpeningScreen({ onStart }) {
         border: '1px solid var(--border-color)'
       }}>
         <div style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.9, textAlign: 'center' }}>
-          你将扮演 <span style={{ color: 'var(--text-primary)', fontWeight: 600 }}>叶无忧</span> 老师<br/>
-          明川一中高三（7）班新任班主任<br/>
-          任教 <span style={{ color: 'var(--accent-blue)', fontWeight: 600 }}>数学</span> · 物化生组合
+          你将扮演明川一中高三（7）班的新任班主任<br/>
+          姓名与任教学科，将在进入游戏后由你决定
         </div>
       </div>
       <button className="opening-btn" onClick={handleStart} style={{ marginTop: '28px' }}>

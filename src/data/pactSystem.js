@@ -15,7 +15,7 @@ export const pactRequestEvents = {
       { type: 'narrator', text: '下午没课的时候，苏晚晴和几个女生一起来了办公室。苏晚晴是班长，说话比较有分寸，她站在你桌前，有点犹豫地开了口。' },
       { type: 'dialogue', speaker: '苏晚晴', speakerType: 'student', text: '老师……我们想跟您商量个事。' },
       { type: 'narrator', text: '你放下笔，示意她说下去。' },
-      { type: 'dialogue', speaker: '苏晚晴', speakerType: 'student', text: '就是……最近各科作业都挺多的，大家每天写到很晚。数学这门我们知道重要，但能不能……平时的作业稍微少一点？我们保证上课认真听。' },
+      { type: 'dialogue', speaker: '苏晚晴', speakerType: 'student', text: '就是……最近各科作业都挺多的，大家每天写到很晚。您这门课我们知道重要，但能不能……平时的作业稍微少一点？我们保证上课认真听。' },
       { type: 'narrator', text: '她身后的几个女生互相看了看，没人敢接话。你知道这不是苏晚晴一个人的想法——最近批改作业时已经能看出来，有几个学生开始抄答案了。' }
     ],
     choice: {

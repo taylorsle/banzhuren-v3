@@ -27,7 +27,7 @@ function TalkStudentSelectModal({ students, trustMap, interactionMap, insightLev
             fontFamily: "'Noto Sans SC', sans-serif",
             textAlign: 'center'
           }}>
-            选择一位学生进行谈心 · 消耗精神力 20 · 消耗体力 5 · 占用 1 时段
+            选择一位学生进行谈心 · 消耗行动点 2
           </div>
           <div style={{
             display: 'grid',

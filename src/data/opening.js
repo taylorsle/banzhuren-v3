@@ -1,6 +1,17 @@
 // 开场剧情
 export default [
   {
+    id: "intro_name_input",
+    type: "name_input",
+    text: "请先输入你的姓名：",
+    defaultName: "叶无忧"
+  },
+  {
+    id: "intro_subject_choice",
+    type: "subject_choice",
+    text: "请选择你任教的学科："
+  },
+  {
     id: "intro_1",
     type: "narrator",
     text: "九月一日，星期一。清晨的阳光穿过梧桐树的枝叶，在柏油路上投下斑驳的光影。"
@@ -54,7 +65,7 @@ export default [
     type: "dialogue",
     speaker: "李主任",
     speakerType: "teacher",
-    text: "你是教数学的叶老师吧？你的简历我看过，不错，年轻有为。高三（7）班正好缺个数学老师，你来了正好补上。"
+    text: "你是教__SUBJECT__的__PLAYER_SURNAME__老师吧？你的简历我看过，不错，年轻有为。高三（7）班正好缺个__SUBJECT__老师，你来了正好补上。"
   },
   {
     id: "intro_11",
@@ -199,7 +210,7 @@ export default [
     type: "dialogue",
     speaker: "你",
     speakerType: "self",
-    text: "我叫叶无忧，是你们的数学老师兼班主任。"
+    text: "我叫__PLAYER_NAME__，是你们的__SUBJECT__老师兼班主任。"
   },
   {
     id: "intro_29",
@@ -271,7 +282,7 @@ export default [
   {
     id: "intro_39",
     type: "narrator",
-    text: "你拿起讲台上的数学课本，翻到第一页。"
+    text: "你拿起讲台上的__SUBJECT__课本，翻到第一页。"
   },
   {
     id: "intro_40",

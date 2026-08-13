@@ -400,10 +400,10 @@ export default {
       timeSlotIndex: 0,        // 保留兼容（周制下无实际意义）
       absoluteDay: 1,          // 绝对天数（考试调度用），从1开始
 
-      // 班主任信息（固定角色：叶无忧 / 数学老师 / 物化生理综班）
+      // 班主任信息（开场可自定义姓名/任教学科；classCategory 随学科 li/wen 联动）
       playerName: '叶无忧',
       playerSubject: 'math',
-      classCategory: 'li', // 物化生组合
+      classCategory: 'li', // li=物化生组合 / wen=政史地组合
 
       // 班主任资源（mental/energy 保留作内部计算，前端只显示 AP）
       mental: 100,
@@ -1183,9 +1183,9 @@ export default {
       }
     }
 
-    // 为"直接结算"类操作（批改作业、班会）生成操作叙事
-    // 这两个不走弹窗流程，若不补叙事，玩家点完后看不到任何反馈（bug 修复）
-    if (actionId === 'correct_homework' || actionId === 'class_meeting') {
+    // 为"直接结算"类操作（批改作业）生成操作叙事
+    // 班会不走这里——它走 startClassMeeting → handleClassMeetingTheme 的主题选择流程，避免重复叙事
+    if (actionId === 'correct_homework') {
       const narrative = this.generateActionNarrative(newState, actionId);
       if (narrative) {
         newState.storyLog = _trimLog([...newState.storyLog, {
@@ -2508,7 +2508,6 @@ export default {
   // 开始班会（进入主题选择）
   startClassMeeting(state) {
     if (state.phase !== 'playing') return state;
-    if (state.mental < 10 || state.energy < 10) return state;
     return {
       ...state,
       phase: 'class_meeting',
@@ -2692,7 +2691,9 @@ export default {
     if (!GameData.subjects[subjectId]) {
       subjectId = 'chinese';
     }
-    return { ...state, playerSubject: subjectId };
+    // 班级组合随任教学科联动：文科(wen) → 政史地组合，理科(li) → 物化生组合
+    const classCategory = GameData.subjects[subjectId]?.category === 'wen' ? 'wen' : 'li';
+    return { ...state, playerSubject: subjectId, classCategory };
   },
 
   // 处理开场剧情选择
@@ -2771,6 +2772,7 @@ export default {
       let sceneText = currentScene.text || '';
       const surname = (newState.playerName || '叶').charAt(0);
       const subjectInfo = this.getPlayerSubjectInfo(newState);
+      sceneText = sceneText.replace(/__PLAYER_NAME__/g, newState.playerName || '叶无忧');
       sceneText = sceneText.replace(/__PLAYER_SURNAME__/g, surname);
       sceneText = sceneText.replace(/__SUBJECT__/g, subjectInfo.name);
       const sceneToLog = { ...currentScene, text: sceneText };
