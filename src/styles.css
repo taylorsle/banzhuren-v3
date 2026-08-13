@@ -431,8 +431,6 @@ body::before {
   display: flex;
   flex-direction: column;
   gap: 4px;
-  max-height: 280px;
-  overflow-y: auto;
   padding-right: 4px;
 }
 
@@ -450,6 +448,25 @@ body::before {
 
 .student-item:hover {
   background: var(--bg-hover);
+}
+
+/* 谈心学生选择卡片 */
+.talk-student-card {
+  padding: 10px 12px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-light);
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s ease;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+}
+
+.talk-student-card:hover {
+  background: var(--bg-hover);
+  border-color: var(--border-dark);
 }
 
 .student-item.active {
@@ -1558,6 +1575,7 @@ body::before {
   text-align: center;
   border-bottom: 1px solid var(--border-light);
   color: var(--text-ink-light);
+  white-space: nowrap;
 }
 
 .exam-table tbody tr:hover {

@@ -163,7 +163,7 @@ export default {
     // 叛逆 → 懂事（服从提升 + 好感提升）
     '叛逆': {
       to: '懂事',
-      condition: (s) => s.stats.obedience >= 55 && (window.__currentTrust || 0) >= 50,
+      condition: (s, trust) => s.stats.obedience >= 55 && (trust || 0) >= 50,
       removeTags: ['叛逆', '打架']
     },
     // 自卑 → 自信（心理状态提升）
@@ -193,7 +193,7 @@ export default {
     // 透明人 → 活跃（好感提升）
     '透明人': {
       to: '活跃',
-      condition: (s) => (window.__currentTrust || 0) >= 60,
+      condition: (s, trust) => (trust || 0) >= 60,
       removeTags: ['透明人']
     },
     // 娇气 → 懂事（服从提升）
@@ -207,10 +207,9 @@ export default {
   // 检查并应用特质转变，返回 { changed, oldTags, newTags, transformDesc } 或 null
   checkTraitTransformation(student, trust) {
     if (!student || !student.tags) return null;
-    window.__currentTrust = trust;
     for (const oldTag of student.tags) {
       const rule = this.traitTransformations[oldTag];
-      if (rule && rule.condition(student)) {
+      if (rule && rule.condition(student, trust)) {
         const newTags = student.tags.filter(t => !rule.removeTags.includes(t));
         if (!newTags.includes(rule.to)) {
           newTags.push(rule.to);
@@ -225,7 +224,6 @@ export default {
         };
       }
     }
-    delete window.__currentTrust;
     return null;
   },
 

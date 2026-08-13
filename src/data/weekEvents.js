@@ -82,7 +82,7 @@ export const weekEvents = {
       prompt: '你打算怎么排这次座位？',
       options: [
         { text: '按成绩排，让成绩好的带成绩差的', result: '你按上次月考成绩重新排了座位。成绩好的学生没什么反应，成绩差的几个脸色不太好看，赵一鸣低着头挪到了后排。教室安静了，但气氛有点闷。', effect: { classGrades: 2, cohesion: -2 } },
-        { text: '把爱说话的拆开，纪律优先', result: '你把几组爱说话的拆散了，张昊天被调到第一排靠门的位置，他撇了撇嘴但没敢说什么。课堂纪律肉眼可见地好了些。', effect: { cohesion: 1, management: 0 } },
+        { text: '把爱说话的拆开，纪律优先', result: '你把几组爱说话的拆散了，张昊天被调到第一排靠门的位置，他撇了撇嘴但没敢说什么。课堂纪律肉眼可见地好了些。', effect: { cohesion: 1, obedience: 3 } },
         { text: '让学生自己选同桌', result: '你让他们自己挑同桌，教室里一下子热闹起来。选完之后你发现，抱团的现象更明显了——几个小团体坐到了一起。', effect: { cohesion: 3, classGrades: -1 } }
       ]
     }

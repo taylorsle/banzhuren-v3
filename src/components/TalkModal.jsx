@@ -46,28 +46,8 @@ function TalkStudentSelectModal({ students, trustMap, interactionMap, insightLev
               return (
                 <div
                   key={student.id}
-                  className="student-item"
-                  style={{
-                    padding: '10px 12px',
-                    background: 'var(--bg-card)',
-                    border: '1px solid var(--border-light)',
-                    borderRadius: '6px',
-                    cursor: 'pointer',
-                    transition: 'all 0.2s ease',
-                    display: 'flex',
-                    flexDirection: 'column',
-                    gap: '6px',
-                    margin: 0
-                  }}
+                  className="talk-student-card"
                   onClick={() => onSelect(student.id)}
-                  onMouseEnter={e => {
-                    e.currentTarget.style.background = 'var(--bg-hover)';
-                    e.currentTarget.style.borderColor = 'var(--border-dark)';
-                  }}
-                  onMouseLeave={e => {
-                    e.currentTarget.style.background = 'var(--bg-card)';
-                    e.currentTarget.style.borderColor = 'var(--border-light)';
-                  }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
                     <div className="student-avatar" style={{ width: '28px', height: '28px', fontSize: '12px' }}>
@@ -286,7 +266,7 @@ function TalkDialogModal({ student, trust, insightLevel, unlockLevel, studentTag
 
               {/* 学生回应 */}
               <p className="story-narrator" style={{ marginBottom: '12px', fontSize: '14px' }}>
-                {response.reaction}
+                {response.response.reaction}
               </p>
               <div className="story-dialogue student" style={{ marginBottom: '24px' }}>
                 <span className="dialogue-speaker">{student.name}：</span>

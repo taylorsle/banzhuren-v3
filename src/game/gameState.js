@@ -61,6 +61,115 @@ function _buildEventPool(eventList) {
 const _randomEventPool = _buildEventPool(GameData.randomEvents || []);
 const _negativeEventPool = _buildEventPool(GameData.negativeEvents || []);
 
+// 早读/晚自习专属事件池（独立于常规操作后事件池）
+// 在 observeClass 中 20% 概率 roll，先于常规 10% 事件判定
+const _earlyReadEventPool = (GameData.earlyReadEvents || []).filter(e => true);
+const _eveningStudyEventPool = (GameData.eveningStudyEvents || []).filter(e => true);
+
+// 季节事件池 & 办公室访客事件池（advanceWeek 中触发）
+const _seasonalEventPool = GameData.seasonalEvents || [];
+const _officeEventPool = GameData.officeEvents || [];
+
+// 从早读/晚自习专属池中随机选一个可用事件
+function _pickTimeSlotEvent(state, pool) {
+  const available = pool.filter(
+    e => !state.eventHistory.includes(e.id) && (!e.condition || e.condition(state))
+  );
+  if (available.length === 0) return null;
+  return _resolveRandomStudents(available[Math.floor(Math.random() * available.length)]);
+}
+
+// 解析 randomStudent / randomTwoStudents 标记，返回带具体 involvedStudents 的事件副本
+function _resolveRandomStudents(event) {
+  if (event.randomTwoStudents && GameData.students && GameData.students.length >= 2) {
+    const shuffled = [...GameData.students].sort(() => Math.random() - 0.5);
+    const s1 = shuffled[0].id;
+    let s2 = shuffled[1].id;
+    if (s2 === s1) s2 = shuffled[2]?.id || s1;
+    return { ...event, involvedStudents: [s1, s2] };
+  }
+  if (event.randomStudent && GameData.students && GameData.students.length > 0) {
+    const sid = GameData.students[Math.floor(Math.random() * GameData.students.length)].id;
+    return { ...event, involvedStudents: [sid] };
+  }
+  return event;
+}
+
+// 从季节事件池中按当前周所属季节筛选并随机选一个
+function _pickSeasonalEvent(state) {
+  const week = state.weekIndex || 1;
+  // 季节划分：秋 1-12 / 冬 13-22 / 春 23-34 / 夏 35-40
+  let season;
+  if (week <= 12) season = 'autumn';
+  else if (week <= 22) season = 'winter';
+  else if (week <= 34) season = 'spring';
+  else season = 'summer';
+
+  const available = _seasonalEventPool.filter(e => {
+    if (e.season !== season) return false;
+    if (state.eventHistory.includes(e.id)) return false;
+    if (e.condition && !e.condition(state)) return false;
+    return true;
+  });
+  if (available.length === 0) return null;
+  const picked = available[Math.floor(Math.random() * available.length)];
+  return _resolveRandomStudents(picked);
+}
+
+// 从办公室访客事件池中按条件化权重选一个
+function _pickOfficeEvent(state) {
+  // 三类访客 + 条件化概率
+  const types = [
+    { type: 'teacher_visit', weight: 5 },
+    { type: 'leader_talk', weight: 3 },
+    { type: 'parent_visit', weight: 4 }
+  ];
+  // 条件加成：上周班级成绩下降 → leader_talk 概率提升
+  const lastWeek = state.lastWeekFields || {};
+  if (lastWeek.classGrades !== undefined && state.classGrades < lastWeek.classGrades) {
+    types[1].weight = 8;
+  }
+  // 条件加成：纪律冷却较短 → leader_talk 概率提升
+  if ((state.daysSinceDiscipline || 0) < 3) {
+    types[1].weight = Math.max(types[1].weight, 6);
+  }
+  // 条件加成：某学生 mental 持续低 → parent_visit 概率提升
+  const hasLowMentalStudent = (state.students || []).some(st => (st.stats?.mental || 0) < 40);
+  if (hasLowMentalStudent) {
+    types[2].weight = 7;
+  }
+  // 条件加成：上周联系过家长 → parent_visit 回访
+  if (state.lastWeekHadCallParent) {
+    types[2].weight = Math.max(types[2].weight, 6);
+  }
+
+  // 归一化权重，按类型分组筛选可用事件
+  const totalWeight = types.reduce((sum, t) => sum + t.weight, 0);
+  let roll = Math.random() * totalWeight;
+  let selectedType = types[0].type;
+  for (const t of types) {
+    roll -= t.weight;
+    if (roll <= 0) { selectedType = t.type; break; }
+  }
+
+  // 从选中类型的可用事件中随机抽一个
+  const candidates = _officeEventPool.filter(e => {
+    if (e.type !== selectedType) return false;
+    if (state.eventHistory.includes(e.id)) return false;
+    if (e.condition && !e.condition(state)) return false;
+    return true;
+  });
+  // 如果选中类型没有可用事件，尝试其他类型
+  if (candidates.length === 0) {
+    const allAvailable = _officeEventPool.filter(e =>
+      !state.eventHistory.includes(e.id) && (!e.condition || e.condition(state))
+    );
+    if (allAvailable.length === 0) return null;
+    return _resolveRandomStudents(allAvailable[Math.floor(Math.random() * allAvailable.length)]);
+  }
+  return _resolveRandomStudents(candidates[Math.floor(Math.random() * candidates.length)]);
+}
+
 // 从指定操作的事件池中随机选一个可用事件
 function _pickEvent(state, pool, actionId) {
   const candidates = pool[actionId] || [];
@@ -68,7 +177,7 @@ function _pickEvent(state, pool, actionId) {
     e => !state.eventHistory.includes(e.id) && (!e.condition || e.condition(state))
   );
   if (available.length === 0) return null;
-  return available[Math.floor(Math.random() * available.length)];
+  return _resolveRandomStudents(available[Math.floor(Math.random() * available.length)]);
 }
 
 // 统一事件查找池：随机事件 + 紧急事件 + 链式触发/后续事件
@@ -337,10 +446,6 @@ function _shouldTriggerEmergency(state) {
   const examPreWeeks = [3, 8, 13, 18, 25, 30, 35, 39];
   if (examPreWeeks.includes(state.weekIndex)) chance += trig.examPreWeek;
   // 连续 2 周无突发事件
-  if (!state.lastWeekHadEmergency && !state._hadEmergencyTwoWeeksAgo) {
-    // 简化：检查"上周没触发"算 1 次，连续需要再前一周也没触发
-    // 我们用 lastWeekHadEmergency 字段追踪
-  }
   if (!state.lastWeekHadEmergency) {
     // 上一周没触发 → 这一周 +15%（简化处理：连续判定改为"只要上 1 周没触发就给加成"）
     chance += trig.twoWeeksNoEvent;
@@ -360,13 +465,9 @@ function _pickEmergencyEvent(state) {
   );
   if (available.length === 0) return null;
   const event = available[Math.floor(Math.random() * available.length)];
-  // 事件声明 randomStudent: true 时，随机指定一名涉及学生（不修改原始数据）
+  // 事件声明 randomStudent / randomTwoStudents 时，随机指定涉及学生（不修改原始数据）
   // 使 studentMental 等效果只作用于该学生，而非全班
-  if (event.randomStudent && GameData.students && GameData.students.length > 0) {
-    const sid = GameData.students[Math.floor(Math.random() * GameData.students.length)].id;
-    return { ...event, involvedStudents: [sid] };
-  }
-  return event;
+  return _resolveRandomStudents(event);
 }
 
 // AP 检查：当前操作是否可用
@@ -466,6 +567,7 @@ export default {
       currentEvent: null,
       eventHistory: [],
       eventHistoryDays: [], // 每个事件发生时的 day 值，与 eventHistory 一一对应
+      eventHistoryStudents: [], // 每个事件实例的 involvedStudents（用于 randomStudent 事件回溯）
 
       // 考试
       examCount: 0,
@@ -534,6 +636,12 @@ export default {
       lastWeekFields: null,
       // 上周是否触发了突发事件（用于"连续2周无事件 +15%"规则）
       lastWeekHadEmergency: false,
+      // 上周是否触发了季节事件 / 天气事件（防连续触发）
+      lastWeekHadSeasonalEvent: false,
+      lastWeekHadWeatherEvent: false,
+      // 本周是否联系过家长（办公室访客事件条件用）
+      calledParentThisWeek: false,
+      lastWeekHadCallParent: false,
       // 本周是否已开过班会（每周限 1 次）
       classMeetingThisWeek: false,
       // 缓存的周剧情（已生成但未展示）
@@ -547,6 +655,7 @@ export default {
       weekNarrationIndex: 0,     // 当前推到队列第几条
       weekChoices: null,         // null 或 { type:'choice', text, options:[{text}] }（内联选项挂起）
       weekChoiceOptions: null,   // null 或原始选项数组（含 effect/result，供 handleWeekChoice 取用）
+      weekChoiceInvolvedStudents: null, // 周叙事选项关联的 involvedStudents（供 trustInvolved 使用）
       weekPendingEvent: false,   // 叙事播完后是否有延后的突发事件
       weekPendingExam: false,    // 叙事播完后是否有延后的考试
 
@@ -691,6 +800,7 @@ export default {
       // 记录到历史，避免重复触发
       newState.eventHistory = [...newState.eventHistory, pactReq.id];
       newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+      newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), pactReq.involvedStudents || []];
       pactReq.segs.forEach(seg => {
         narration.push({ kind: 'story', id: _uid('pact_req'), ...seg });
       });
@@ -711,6 +821,7 @@ export default {
       if (trigger.condition && !trigger.condition(newState)) return;
       newState.eventHistory = [...newState.eventHistory, trigger.id];
       newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+      newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), trigger.involvedStudents || []];
       trigger.segs.forEach(seg => {
         narration.push({ kind: 'story', id: _uid('chain_trig'), ...seg });
       });
@@ -756,6 +867,7 @@ export default {
         const negEvent = negAvailable[Math.floor(Math.random() * negAvailable.length)];
         newState.eventHistory = [...newState.eventHistory, negEvent.id];
         newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+        newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), negEvent.involvedStudents || []];
         narration.push({ kind: 'story', id: _uid('neg_evt'), type: 'narrator', text: negEvent.description });
         if (negEvent.choices) {
           narration.push({
@@ -789,6 +901,60 @@ export default {
       narration.push({ kind: 'story', id: _uid('wk_warn'), type: 'narrator', text: w });
     });
 
+    // 步骤 5f：季节/天气事件检查（15% 概率，独立于操作后事件）
+    // 季节事件作为"环境叙事"穿插在周流程里，不消耗 AP
+    let hadSeasonalEvent = false;
+    let hadWeatherEvent = false;
+    if (settledWeek >= 2 && Math.random() < 0.15) {
+      const seasonalEvent = _pickSeasonalEvent(newState);
+      if (seasonalEvent) {
+        hadSeasonalEvent = true;
+        if (seasonalEvent.weather) hadWeatherEvent = true;
+        // 记录到事件历史
+        if (!newState.eventHistory.includes(seasonalEvent.id)) {
+          newState.eventHistory = [...newState.eventHistory, seasonalEvent.id];
+          newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+          newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), seasonalEvent.involvedStudents || []];
+        }
+        // 季节事件推入叙事队列（描述段 + 选项）
+        narration.push({ kind: 'story', id: _uid('season_evt'), type: 'narrator', text: `【${seasonalEvent.title}】\n\n${seasonalEvent.description}` });
+        if (seasonalEvent.choices) {
+          narration.push({
+            kind: 'choice', id: _uid('season_choice'),
+            prompt: seasonalEvent.title,
+            options: seasonalEvent.choices,
+            involvedStudents: seasonalEvent.involvedStudents || []
+          });
+        }
+      }
+    }
+    newState.lastWeekHadSeasonalEvent = hadSeasonalEvent;
+    newState.lastWeekHadWeatherEvent = hadWeatherEvent;
+
+    // 步骤 5g：办公室随机访客事件（12% 概率，排在季节事件之后）
+    // 不消耗 AP，作为周间插曲
+    if (settledWeek >= 2 && Math.random() < 0.12) {
+      const officeEvent = _pickOfficeEvent(newState);
+      if (officeEvent) {
+        // 记录到事件历史
+        if (!newState.eventHistory.includes(officeEvent.id)) {
+          newState.eventHistory = [...newState.eventHistory, officeEvent.id];
+          newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+          newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), officeEvent.involvedStudents || []];
+        }
+        // 办公室事件推入叙事队列
+        narration.push({ kind: 'story', id: _uid('office_evt'), type: 'narrator', text: `【${officeEvent.title || '办公室'}】\n\n${officeEvent.description}` });
+        if (officeEvent.choices) {
+          narration.push({
+            kind: 'choice', id: _uid('office_choice'),
+            prompt: officeEvent.title || '办公室',
+            options: officeEvent.choices,
+            involvedStudents: officeEvent.involvedStudents || []
+          });
+        }
+      }
+    }
+
     // 步骤 6：突发事件判定（延后到叙事播完后弹出 EventModal）
     const emergencyDecision = _shouldTriggerEmergency(newState);
     let hadEmergency = false;
@@ -802,6 +968,7 @@ export default {
         if (!newState.eventHistory.includes(event.id)) {
           newState.eventHistory = [...newState.eventHistory, event.id];
           newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay];
+          newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), event.involvedStudents || []];
         }
       }
     }
@@ -838,6 +1005,8 @@ export default {
     }
     newState.actionPoints = newState.maxActionPoints;
     newState.classMeetingThisWeek = false;
+    newState.lastWeekHadCallParent = newState.calledParentThisWeek || false;
+    newState.calledParentThisWeek = false;
     newState.daysSinceDiscipline = (newState.daysSinceDiscipline || 0) + 1;
     newState.weekday = 1;
     newState.timeSlotIndex = 0;
@@ -907,6 +1076,7 @@ export default {
         // 挂起内联选项，等待玩家选择
         s.weekChoices = { type: 'choice', text: item.prompt, options: item.options.map(o => ({ text: o.text })) };
         s.weekChoiceOptions = item.options;
+        s.weekChoiceInvolvedStudents = item.involvedStudents || [];
         s.weekNarrationIndex = i + 1; // 选项本身已消费，选择后从下一条继续
         return s;
       }
@@ -935,6 +1105,7 @@ export default {
       s.weekNarrationIndex = 0;
       s.weekChoices = null;
       s.weekChoiceOptions = null;
+      s.weekChoiceInvolvedStudents = null;
       if (s.weekPendingEvent) {
         s.weekPendingEvent = false;
         s.phase = 'event';
@@ -976,6 +1147,11 @@ export default {
     if (effect.studentMental) {
       newState.students = newState.students.map(s => ({
         ...s, stats: { ...s.stats, mental: _clamp(s.stats.mental + effect.studentMental, 0, 100) }
+      }));
+    }
+    if (effect.obedience) {
+      newState.students = newState.students.map(s => ({
+        ...s, stats: { ...s.stats, obedience: _clamp(s.stats.obedience + effect.obedience, 0, 100) }
       }));
     }
     if (effect.trust) {
@@ -1028,6 +1204,45 @@ export default {
         newState.insight = Math.min(10, newState.insight + 1);
       }
     }
+    // 教学经验（季节/办公室事件选项可能给教学经验）
+    if (effect.teachingExp) {
+      newState.teachingExp = (newState.teachingExp || 0) + effect.teachingExp;
+      while (newState.teachingExp >= 45) {
+        newState.teachingExp -= 45;
+        newState.teaching = Math.min(10, (newState.teaching || 1) + 1);
+      }
+    }
+    // 管理经验（季节/办公室事件选项可能给管理经验）
+    if (effect.managementExp) {
+      newState.managementExp = (newState.managementExp || 0) + effect.managementExp;
+      while (newState.managementExp >= 45) {
+        newState.managementExp -= 45;
+        newState.management = Math.min(10, (newState.management || 1) + 1);
+      }
+    }
+    // 学生服从度变化（周事件选项，作用于全班，与 handleEventChoice 中的 studentObedience 语义一致）
+    if (effect.studentObedience) {
+      newState.students = newState.students.map(s => ({
+        ...s,
+        stats: { ...s.stats, obedience: _clamp((s.stats.obedience || 0) + effect.studentObedience, 0, 100) }
+      }));
+    }
+    // 涉及学生的信任度变化（trustInvolved，季节/办公室事件通过周叙事触发时使用 involvedStudents）
+    if (effect.trustInvolved) {
+      const involvedIds = newState.weekChoiceInvolvedStudents || [];
+      if (involvedIds.length > 0) {
+        const newTrustMap = { ...newState.trustMap };
+        involvedIds.forEach(sid => {
+          const maxTrust = getTrustMax(sid);
+          newTrustMap[sid] = Math.max(0, Math.min(maxTrust, (newTrustMap[sid] || 0) + effect.trustInvolved));
+        });
+        newState.trustMap = newTrustMap;
+      }
+    }
+    // 纪律冷却重置
+    if (effect.daysSinceDiscipline !== undefined) {
+      newState.daysSinceDiscipline = effect.daysSinceDiscipline;
+    }
 
     // 结果文本进日志
     if (choice.result) {
@@ -1040,6 +1255,7 @@ export default {
     // 清除选项挂起，等玩家点击继续推进下一条
     newState.weekChoices = null;
     newState.weekChoiceOptions = null;
+    newState.weekChoiceInvolvedStudents = null;
     return newState;
   },
 
@@ -1152,7 +1368,8 @@ export default {
         newState.storyLog = _trimLog([...newState.storyLog, { id: _uid('insight_up'), type: 'system', text: '【洞察能力提升】' }]);
       }
     }
-    if (effect.managementExp) {
+    // 联系家长的管理经验由 endCallParent 统一结算，此处不重复加
+    if (effect.managementExp && actionId !== 'call_parent') {
       newState.managementExp = (newState.managementExp || 0) + effect.managementExp;
       while (newState.managementExp >= 45) {
         newState.managementExp -= 45;
@@ -1168,19 +1385,6 @@ export default {
     // 班会限 1 次
     if (actionId === 'class_meeting') {
       newState.classMeetingThisWeek = true;
-    }
-
-    // 谈心 / 联系家长 / 观察 触发的具体逻辑（兼容旧代码路径）
-    // 这些由 App.jsx 调起 startTalk / startCallParent / observeClass 后再回到这里
-    // 如果直接调用 performWeeklyAction 处理这些，需要返回 state 让上层继续走流程
-    if (actionId === 'talk_student' || actionId === 'call_parent' || actionId === 'observe') {
-      // 这三个需要走特殊流程（弹窗），但 AP 已经扣除
-      // 调用方应该先调用 startTalk / startCallParent / observeClass 而不是 performWeeklyAction
-      // 这里给一个保险：直接应用通用效果
-      if (actionId === 'observe') {
-        // 观察完成：解锁学生隐藏信息（由 observeClass 处理）
-        // 这里只扣 AP + 触发观察效果
-      }
     }
 
     // 为"直接结算"类操作（批改作业）生成操作叙事
@@ -1207,62 +1411,6 @@ export default {
     }
 
     return newState;
-  },
-
-  // 检查是否触发结局（基于新机制：burnoutRisk）
-  checkEndingV2(state) {
-    // 高考后或 weekIndex > 40
-    if ((state.examCount || 0) < 8) return null;
-
-    const gaokaoResult = state.examHistory && state.examHistory.length > 0
-      ? state.examHistory[state.examHistory.length - 1]
-      : null;
-    let gaokaoScore = 65;
-    if (gaokaoResult && gaokaoResult.averageScore) {
-      gaokaoScore = Math.max(0, Math.min(100, (gaokaoResult.averageScore - 300) / 4.5));
-    }
-    const finalScore = state.classGrades * 0.3 + gaokaoScore * 0.7;
-    const cohesion = state.cohesion;
-    // 关键修改：burnout 判定用 burnoutRisk 字段
-    const isBurnout = state.burnoutRisk === true;
-
-    // 主结局维度
-    let mainEnding;
-    if (finalScore > 62 && cohesion > 70) mainEnding = 'elite';
-    else if (cohesion > 80) mainEnding = 'warm';
-    else if (finalScore > 44) mainEnding = 'growth';
-    else if (cohesion < 20) mainEnding = 'chaos';
-    else mainEnding = 'growth';
-
-    // 结局文本（与原版对齐）
-    const endings = {
-      elite: {
-        normal: { id: 'ending_elite', name: '桃李满天下', type: 'best',
-          description: '全班发挥出色，多人考入顶尖学府。你站在毕业典礼的讲台上，看着台下一张张笑脸，知道这一年的辛苦都值了。' },
-        burnout: { id: 'ending_elite_burnout', name: '桃李满天下·燃尽', type: 'bittersweet',
-          description: '孩子们考得都很好，但高考结束的第二天你就因为过度劳累住进了医院。看着家长群里满屏的感谢，你躺在病床上笑了笑。' }
-      },
-      warm: {
-        normal: { id: 'ending_warm', name: '温暖的回忆', type: 'good',
-          description: '也许成绩不是最好的，但这一年成为了所有人最珍贵的回忆。' },
-        burnout: { id: 'ending_warm_burnout', name: '温暖的回忆·燃尽', type: 'bittersweet',
-          description: '这一年你把所有的爱都给了学生，但送走他们之后你申请了长假。' }
-      },
-      growth: {
-        normal: { id: 'ending_growth', name: '各自的成长', type: 'normal',
-          description: '每个人都找到了自己的方向，走向了不同的未来。这一年他们都长大了，你也是。' },
-        burnout: { id: 'ending_burnout', name: '心力交瘁', type: 'bittersweet',
-          description: '你拼尽了全力，孩子们也算正常发挥，但你知道油尽灯枯了。这一年你瘦了十斤，失眠了无数个夜晚。' }
-      },
-      chaos: {
-        normal: { id: 'ending_chaos', name: '失控的班级', type: 'bad',
-          description: '班级彻底失控，你被调离了岗位。' },
-        burnout: { id: 'ending_chaos_burnout', name: '满盘皆输', type: 'bad',
-          description: '你累垮了，班级也没管好。高考成绩一塌糊涂。' }
-      }
-    };
-
-    return endings[mainEnding][isBurnout ? 'burnout' : 'normal'];
   },
 
   // 学生类型分类（用于作业影响）
@@ -2111,6 +2259,7 @@ export default {
 
     newState.phase = 'playing';
     newState.callParentState = null;
+    newState.calledParentThisWeek = true;
     return newState;
   },
 
@@ -2163,6 +2312,38 @@ export default {
     }]);
 
     // 随机触发事件
+    // 1) 先 roll 早读/晚自习专属事件池（20% 概率），先于常规事件判定
+    if (Math.random() < 0.20) {
+      // 根据周区间决定先查哪个池：晚自习事件通常在 W3+，早读事件在 W2+
+      // 两池都查，合并候选后随机抽
+      const tsPool = [];
+      const week = newState.weekIndex || 1;
+      if (week >= 2) {
+        _earlyReadEventPool.forEach(e => {
+          if (!newState.eventHistory.includes(e.id) && (!e.condition || e.condition(newState))) tsPool.push(e);
+        });
+      }
+      if (week >= 3) {
+        _eveningStudyEventPool.forEach(e => {
+          if (!newState.eventHistory.includes(e.id) && (!e.condition || e.condition(newState))) tsPool.push(e);
+        });
+      }
+      if (tsPool.length > 0) {
+        const event = _resolveRandomStudents(tsPool[Math.floor(Math.random() * tsPool.length)]);
+        if (event) {
+          // 记录事件历史
+          if (!newState.eventHistory.includes(event.id)) {
+            newState.eventHistory = [...newState.eventHistory, event.id];
+            newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+            newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), event.involvedStudents || []];
+          }
+          newState.currentEvent = event;
+          newState.phase = 'event';
+          return newState;
+        }
+      }
+    }
+    // 2) 未命中专属池 → 走常规操作后事件（10%）
     if (Math.random() < 0.1) {
       const event = _pickEvent(newState, _randomEventPool, 'observe');
       if (event) {
@@ -2219,6 +2400,34 @@ export default {
     }
     if (effect.classGrades) {
       newState.classGrades = Math.min(100, Math.max(0, newState.classGrades + effect.classGrades));
+    }
+    // 处理学生服从度变化（作用于 involvedStudents，空数组=全班）
+    if (effect.studentObedience) {
+      const involvedIds = state.currentEvent.involvedStudents || [];
+      const applyToAll = involvedIds.length === 0;
+      const involvedSet = new Set(involvedIds);
+      newState.students = newState.students.map(s => {
+        if (!applyToAll && !involvedSet.has(s.id)) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            obedience: Math.max(0, Math.min(100, (s.stats.obedience || 0) + effect.studentObedience))
+          }
+        };
+      });
+    }
+    // 处理涉及学生的信任度变化（trustInvolved 应用于所有 involvedStudents）
+    if (effect.trustInvolved) {
+      const involvedIds = state.currentEvent.involvedStudents || [];
+      if (involvedIds.length > 0) {
+        const newTrustMap = { ...newState.trustMap };
+        involvedIds.forEach(sid => {
+          const maxTrust = getTrustMax(sid);
+          newTrustMap[sid] = Math.max(0, Math.min(maxTrust, (newTrustMap[sid] || 0) + effect.trustInvolved));
+        });
+        newState.trustMap = newTrustMap;
+      }
     }
     // 处理对老师精神/体力的影响
     if (effect.mental) {
@@ -2317,6 +2526,11 @@ export default {
       }
     }
 
+    // 纪律冷却重置（突发事件中"重置纪律冷却"效果）
+    if (effect.daysSinceDiscipline !== undefined) {
+      newState.daysSinceDiscipline = effect.daysSinceDiscipline;
+    }
+
     // 约定系统：创建约定 / 延续约定 / 终止约定
     if (effect.createPact) {
       const newPact = createPact(newState, effect.createPact);
@@ -2337,8 +2551,12 @@ export default {
     }
 
     // 记录事件及其发生日期（使用 absoluteDay 避免跨月计算错误）
-    newState.eventHistory = [...newState.eventHistory, state.currentEvent.id];
-    newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+    // 紧急事件已在 advanceWeek 步骤6 记录，此处仅记录未被提前登记的事件
+    if (!newState.eventHistory.includes(state.currentEvent.id)) {
+      newState.eventHistory = [...newState.eventHistory, state.currentEvent.id];
+      newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+      newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), state.currentEvent.involvedStudents || []];
+    }
 
     // 事件中涉及的学生增加互动次数，同步解锁信息
     if (state.currentEvent.involvedStudents && state.currentEvent.involvedStudents.length > 0) {
@@ -2521,10 +2739,6 @@ export default {
     if (!theme) return state;
 
     let newState = { ...state };
-
-    // 扣除资源（mental: 10, energy: 10）
-    newState.mental = Math.max(0, newState.mental - 10);
-    newState.energy = Math.max(0, newState.energy - 10);
 
     const meetingLogs = [];
 
@@ -2861,7 +3075,10 @@ export default {
       // 只保留最近 7 天内的事件，旧事件不再作为谈话题
       if (evtDay !== undefined && (currentAbsDay - evtDay) > 7) continue;
       const evt = allEvents.find(e => e.id === eid);
-      if (evt && evt.involvedStudents && evt.involvedStudents.includes(studentId)) {
+      // 优先使用事件实例存储的 involvedStudents（randomStudent 事件回溯），
+      // 其次使用事件定义中的静态 involvedStudents
+      const evtStudents = (state.eventHistoryStudents && state.eventHistoryStudents[i]) || (evt && evt.involvedStudents) || [];
+      if (evt && evtStudents.includes(studentId)) {
         events.push(evt);
       }
     }
@@ -2872,27 +3089,50 @@ export default {
   calculateExamResults(state) {
     const examCount = state.examCount || 1;
     const examName = this.getExamName(examCount);
+    // 根据班级类别选择科目组合（'wen'=政史地 / 'li'=物化生）
+    const isWen = state.classCategory === 'wen';
+    const activeSubjects = isWen
+      ? ['chinese', 'math', 'english', 'politics', 'history', 'geography']
+      : ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'];
     // 各科满分
-    const fullScores = { chinese: 150, math: 150, english: 150, physics: 100, chemistry: 100, biology: 100 };
+    const fullScores = isWen
+      ? { chinese: 150, math: 150, english: 150, politics: 100, history: 100, geography: 100 }
+      : { chinese: 150, math: 150, english: 150, physics: 100, chemistry: 100, biology: 100 };
     // 每个学生的学科偏科系数（基于人设定制，按 student.id 索引）
     // 值含义：相对于自身 baseGrade 的偏移比例（如 +0.18 = 该科比自身平均高 18%）
+    // 同时包含理综和文综偏科数据，按 classCategory 选用
     const SUBJECT_BIAS_BY_ID = {
-      1:  { chinese: -0.10, math: 0.05,  english: 0.03,  physics: 0.02,  chemistry: 0.00, biology: -0.02 }, // 林墨白：逻辑强、语文作文扣分
-      2:  { chinese: -0.08, math: -0.15, english: -0.12, physics: -0.05, chemistry: -0.03, biology: 0.18 }, // 陈浩然：体育生，生物有兴趣
-      3:  { chinese: 0.06,  math: -0.02, english: 0.06,  physics: -0.12, chemistry: 0.02, biology: 0.02 }, // 苏晚晴：文科思维，物理弱
-      4:  { chinese: -0.10, math: 0.18,  english: -0.12, physics: 0.15,  chemistry: 0.05, biology: -0.05 }, // 周子轩：聪明但懒，理科好文科差
-      5:  { chinese: 0.22,  math: -0.18, english: 0.18,  physics: -0.15, chemistry: -0.05, biology: -0.03 }, // 沈知夏：文艺偏科严重
-      6:  { chinese: -0.02, math: 0.02,  english: -0.15, physics: 0.02,  chemistry: 0.12, biology: 0.10 }, // 赵一鸣：理科努力型，英语差
-      7:  { chinese: -0.02, math: -0.05, english: 0.20,  physics: -0.12, chemistry: -0.10, biology: -0.03 }, // 黄诗琪：出国英语好，理科弱
-      8:  { chinese: 0.02,  math: 0.00,  english: 0.02,  physics: -0.01, chemistry: 0.01, biology: 0.00 }, // 王博文：均匀平庸
-      9:  { chinese: 0.10,  math: -0.12, english: 0.12,  physics: -0.15, chemistry: -0.03, biology: 0.02 }, // 刘诗雨：文科好理科弱
-      10: { chinese: -0.12, math: -0.05, english: -0.15, physics: 0.22,  chemistry: 0.10, biology: 0.05 }, // 张昊天：动手强文科不碰
-      11: { chinese: 0.10,  math: -0.06, english: 0.06,  physics: -0.02, chemistry: 0.02, biology: 0.00 }, // 何梦瑶：文科共鸣，成绩波动
-      12: { chinese: -0.03, math: 0.02,  english: 0.15,  physics: -0.10, chemistry: -0.08, biology: -0.03 }, // 孙浩宇：外向英语好
+      1:  { chinese: -0.10, math: 0.05,  english: 0.03,  physics: 0.02,  chemistry: 0.00, biology: -0.02,
+            politics: -0.05, history: -0.02, geography: -0.03 }, // 林墨白：逻辑强、语文作文扣分
+      2:  { chinese: -0.08, math: -0.15, english: -0.12, physics: -0.05, chemistry: -0.03, biology: 0.18,
+            politics: -0.08, history: -0.05, geography: -0.03 }, // 陈浩然：体育生，生物有兴趣
+      3:  { chinese: 0.06,  math: -0.02, english: 0.06,  physics: -0.12, chemistry: 0.02, biology: 0.02,
+            politics: 0.10,  history: 0.12,  geography: 0.08 },  // 苏晚晴：文科思维，物理弱
+      4:  { chinese: -0.10, math: 0.18,  english: -0.12, physics: 0.15,  chemistry: 0.05, biology: -0.05,
+            politics: -0.08, history: -0.10, geography: -0.05 }, // 周子轩：聪明但懒，理科好文科差
+      5:  { chinese: 0.22,  math: -0.18, english: 0.18,  physics: -0.15, chemistry: -0.05, biology: -0.03,
+            politics: 0.15,  history: 0.20,  geography: 0.10 },  // 沈知夏：文艺偏科严重
+      6:  { chinese: -0.02, math: 0.02,  english: -0.15, physics: 0.02,  chemistry: 0.12, biology: 0.10,
+            politics: -0.03, history: -0.05, geography: -0.02 }, // 赵一鸣：理科努力型，英语差
+      7:  { chinese: -0.02, math: -0.05, english: 0.20,  physics: -0.12, chemistry: -0.10, biology: -0.03,
+            politics: 0.05,  history: 0.08,  geography: 0.03 },  // 黄诗琪：出国英语好，理科弱
+      8:  { chinese: 0.02,  math: 0.00,  english: 0.02,  physics: -0.01, chemistry: 0.01, biology: 0.00,
+            politics: 0.00,  history: 0.01,  geography: 0.00 },  // 王博文：均匀平庸
+      9:  { chinese: 0.10,  math: -0.12, english: 0.12,  physics: -0.15, chemistry: -0.03, biology: 0.02,
+            politics: 0.08,  history: 0.10,  geography: 0.06 },  // 刘诗雨：文科好理科弱
+      10: { chinese: -0.12, math: -0.05, english: -0.15, physics: 0.22,  chemistry: 0.10, biology: 0.05,
+            politics: -0.12, history: -0.10, geography: -0.08 }, // 张昊天：动手强文科不碰
+      11: { chinese: 0.10,  math: -0.06, english: 0.06,  physics: -0.02, chemistry: 0.02, biology: 0.00,
+            politics: 0.06,  history: 0.08,  geography: 0.04 },  // 何梦瑶：文科共鸣，成绩波动
+      12: { chinese: -0.03, math: 0.02,  english: 0.15,  physics: -0.10, chemistry: -0.08, biology: -0.03,
+            politics: 0.02,  history: 0.00,  geography: -0.02 }, // 孙浩宇：外向英语好
     };
 
     const getSubjectBias = (student) => {
-      return SUBJECT_BIAS_BY_ID[student.id] || { chinese: 0, math: 0, english: 0, physics: 0, chemistry: 0, biology: 0 };
+      const fallback = isWen
+        ? { chinese: 0, math: 0, english: 0, politics: 0, history: 0, geography: 0 }
+        : { chinese: 0, math: 0, english: 0, physics: 0, chemistry: 0, biology: 0 };
+      return SUBJECT_BIAS_BY_ID[student.id] || fallback;
     };
 
     // 科目得分率修正：语文英语在现实中得分率更低，需要额外压低
@@ -2900,9 +3140,8 @@ export default {
       chinese: -0.10,  // 语文作文扣分多，整体水位低
       math: 0,
       english: -0.05,  // 英语略有偏高，小幅修正
-      physics: 0,
-      chemistry: 0,
-      biology: 0
+      physics: 0, chemistry: 0, biology: 0,
+      politics: 0, history: 0, geography: 0
     };
 
     const results = state.students.map(student => {
@@ -2911,7 +3150,7 @@ export default {
       const bias = getSubjectBias(student);
       const scores = {};
       let total = 0;
-      ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'].forEach(subj => {
+      activeSubjects.forEach(subj => {
         const full = fullScores[subj];
         // 非线性映射：将 grades(0-100) 映射到得分率(0.50-0.95)
         // 压缩底部、保留顶部区分度，避免低分学生出现不现实的极低分
@@ -2950,7 +3189,7 @@ export default {
     });
 
     // 后处理：避免所有科目最高分集中在同一人
-    const subjectKeys = ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'];
+    const subjectKeys = activeSubjects;
     const maxHolders = {};
     subjectKeys.forEach(subj => {
       let maxIdx = 0;
@@ -3001,7 +3240,7 @@ export default {
     }
 
     // 班级统计
-    const subjects = ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'];
+    const subjects = activeSubjects;
     const stats = { averageScore: 0, topScore: 0, passCount: 0, subjectStats: {} };
     stats.averageScore = Math.round(results.reduce((s, r) => s + r.total, 0) / results.length);
     stats.topScore = results[0]?.total || 0;
@@ -3322,6 +3561,7 @@ export default {
       if (!newState.eventHistory.includes(pactCheck.followupEvent.id)) {
         newState.eventHistory = [...newState.eventHistory, pactCheck.followupEvent.id];
         newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+        newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), pactCheck.followupEvent.involvedStudents || []];
       }
     }
 

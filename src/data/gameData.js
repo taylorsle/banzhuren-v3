@@ -3,8 +3,10 @@
 import subjects from './subjects.js'
 import students from './students.js'
 import openingScene from './opening.js'
-import { timeSlots, actions } from './actions.js'
-import { randomEvents, negativeEvents } from './events.js'
+import { actions } from './actions.js'
+import { randomEvents, negativeEvents, earlyReadEvents, eveningStudyEvents } from './events.js'
+import { seasonalEvents } from './seasonalEvents.js'
+import { officeEvents } from './officeEvents.js'
 import endings from './endings.js'
 // 周制行动点版
 import storyFragments, { bridgeFragments } from './storyFragments.js'
@@ -15,10 +17,13 @@ export default {
   subjects,
   students,
   openingScene,
-  timeSlots,
   actions,
   randomEvents,
   negativeEvents,
+  earlyReadEvents,
+  eveningStudyEvents,
+  seasonalEvents,
+  officeEvents,
   endings,
   // 周制行动点版
   storyFragments,

@@ -430,6 +430,461 @@ export const randomEvents = [
         effect: { trust: { 4: -10, 5: -10 }, classGrades: -2, studentMental: -5, cohesion: -2 }
       }
     ]
+  },
+
+  // ===== 新增课堂小事件（12 个） =====
+  // requiredAction 映射说明：设计文档用 'teach'，实际代码无此 action；
+  // 'teach' 语义 = 课堂教学，映射到 correct_homework（批改作业）和 observe（观察学生）两个操作池
+  // effect 字段对照（设计文档 → 实际代码）：
+  //   mood + fatigue → studentMental（mood 同号，fatigue 反号合并）
+  //   obedience → studentObedience（作用于 involvedStudents，空数组=全班）
+  //   study → classGrades
+  //   trust → trustInvolved（作用于 involvedStudents）
+  {
+    id: 'evt_class_note_pass',
+    title: '桌下传纸条',
+    description: '你转身写板书，余光看见两只手从桌子底下飞快地交接了一个小纸团。接的人假装弯腰捡东西，顺手把纸团塞进袖口。\n\n等你转回来，两个人都端端正正地看着黑板，眼神却有点飘。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomTwoStudents: true,
+    choices: [
+      {
+        text: '走过去敲敲桌子，纸条留下，下课再说',
+        result: '你走过去伸出手。那学生磨蹭了一下，把纸团放在你掌心。你没当场打开，说"下课来找我"。两个人都老实了。',
+        effect: { studentObedience: 2, trustInvolved: -1, managementExp: 1 }
+      },
+      {
+        text: '点名其中一个回答问题，敲山震虎',
+        result: '你点了其中一个人的名字回答问题。他站起来支支吾吾，旁边的憋着笑。纸条的事没挑明，但两个人都明白了。',
+        effect: { studentObedience: 1, classGrades: -1 }
+      },
+      {
+        text: '当没看见，继续讲',
+        result: '你继续讲题。纸条传完了一圈，接的人低头偷笑。后面有人开始模仿，教室后排暗潮涌动。',
+        effect: { studentObedience: -2, classGrades: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_note_wrong',
+    title: '纸条传错人',
+    description: '一个纸团扔偏了，落在了不相干的同学桌上。那人一脸懵地捡起来展开看，真正的收件人在旁边急得使眼色。\n\n周围几个人憋着笑，肩膀一抖一抖的。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomTwoStudents: true,
+    choices: [
+      {
+        text: '走过去收走纸条，平静说：上课不传东西',
+        result: '你走过去拿走了纸条，没看内容，说了句"上课不传东西"。那几个憋笑的立刻收了声。纸条你课后再处理。',
+        effect: { studentObedience: 1, studentMental: 1, managementExp: 1 }
+      },
+      {
+        text: '咳嗽一声，瞪那边一眼',
+        result: '你咳嗽了一声，目光扫过去。笑声立刻压住了，几个人低头看课本。纸条不知道什么时候被塞回兜里了。',
+        effect: { studentObedience: 1 }
+      },
+      {
+        text: '不管，当没看见',
+        result: '你没理会。笑声渐渐大了起来，真正的收件人急得脸通红。课堂纪律松了半截，好在下课铃很快就响了。',
+        effect: { studentObedience: -1, studentMental: 1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_sleep_book',
+    title: '用书挡脸睡',
+    description: '一个学生把书立起来挡在面前，从讲台看像是在看书。你走下讲台巡视，走近了才发现他眼睛闭着，呼吸很匀。\n\n书立得太整齐了——认真看书的人书不会摆那么正。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '轻拍他肩膀，让他去洗把脸回来',
+        result: '你轻轻拍了拍他肩膀。他猛地抬头，眼睛还是花的。你说"去洗把脸"。他红着脸出去了，回来的时候确实清醒了。',
+        effect: { studentObedience: 1, trustInvolved: 1, studentMental: 2, energy: -1 }
+      },
+      {
+        text: '点名让他站起来听一会儿',
+        result: '你点了他的名字让他站着听。他磨蹭着站起来，一脸没睡醒的样子。站着确实清醒了，但脸上不太好看。',
+        effect: { studentObedience: 2, studentMental: -2 }
+      },
+      {
+        text: '没收他的书，当众说',
+        result: '你一把拿走他立着的书，说"上课睡觉还用书挡着"。全班哄笑，他脸涨得通红，一整节课都没抬头。',
+        effect: { studentObedience: 1, studentMental: -2, trustInvolved: -2 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_stand_self',
+    title: '自觉站着听课',
+    description: '后排有个学生主动站起来了，说自己太困站着清醒。站着站着还是打瞌睡，头低下去又猛地抬起来。\n\n旁边的人想笑又不敢笑，捂着嘴。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '肯定他的态度，让他坐回去课间活动一下',
+        result: '你说"态度不错，但坐着也能听，课间去洗把脸"。他愣了一下，笑了，坐下了。旁边的人也收了笑。',
+        effect: { trustInvolved: 2, studentMental: 2 }
+      },
+      {
+        text: '让他继续站着',
+        result: '你点了点头没说话。他继续站着，但眼皮越来越重。站了一节课，下课时腿都在抖。',
+        effect: { studentObedience: 1, studentMental: -1 }
+      },
+      {
+        text: '说困就回去睡别在这装',
+        result: '你随口说了句"困就回去睡别在这装"。他脸一僵，默默坐下了。后半节课一直低着头，没再抬头看过黑板。',
+        effect: { trustInvolved: -2, studentMental: -2 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_interject',
+    title: '接老师下半句',
+    description: '你刚说"这道题的解法是——"，前排一个学生接"用排除法"。接对了，全班笑；他得意地晃了晃笔。\n\n这种学生平时就爱表现，接话接得倒也不算出格。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '顺势让他把思路讲给大家听',
+        result: '你说"行，你来讲"。他站起来磕磕绊绊讲了一遍，虽然不太完整但方向对了。你补充了几句，全班听得更认真了。',
+        effect: { classGrades: 1, studentMental: 1, teachingExp: 1 }
+      },
+      {
+        text: '笑一下，让他坐下别插嘴',
+        result: '你笑了一下说"思路对了，但下次等我说完"。他嘿嘿笑着坐下了，后面安静了不少。',
+        effect: { studentMental: 1, studentObedience: 1 }
+      },
+      {
+        text: '严肃说：老师没讲完不要插嘴',
+        result: '你板着脸说"老师没讲完不要插嘴"。他缩了缩脖子，后半节课再没出过声。旁边几个人也安静了，但气氛沉了不少。',
+        effect: { studentObedience: 1, studentMental: -1, trustInvolved: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_point_mistake',
+    title: '学生指出板书错字',
+    description: '你板书写错了一个字，下面马上有人喊"老师你写错了"。声音不大不小，全班都听见了。\n\n你低头看了一眼黑板，确实是写错了。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '自嘲一句改过来，谢谢提醒',
+        result: '你笑着说"哎呀写错了，谢谢提醒"，顺手改了过来。全班笑了一下，气氛反而轻松了。那个学生也挺高兴。',
+        effect: { trustInvolved: 1, studentMental: 1, teachingExp: 1 }
+      },
+      {
+        text: '默默改过来不接话',
+        result: '你没说话，擦掉改了过来。全班安静了一秒，然后继续上课。没什么波澜。',
+        effect: {}
+      },
+      {
+        text: '说：我这是考你们呢',
+        result: '你嘴硬说了句"我这是考你们呢"。下面有人小声嘀咕，那个指出来的学生撇了撇嘴。你看了他们一眼，教室安静了。',
+        effect: { trustInvolved: -1, studentMental: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_throat_lozenge',
+    title: '学生偷偷递润喉糖',
+    description: '你讲课讲得嗓子哑了，不停清嗓子。下课铃响，你回到讲台收拾东西，发现讲桌角上放了两颗润喉糖，人已经走了。\n\n课代表路过说了一句"老师，XX 让我给你的"。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '收下，课间找那学生道谢，叮嘱他也要注意身体',
+        result: '你课间找到那个学生说了声谢谢。他挠挠头说"看您嗓子哑了"。你叮嘱他也注意身体，他笑得眼睛弯弯的。',
+        effect: { trustInvolved: 2, mental: 2, studentMental: 1 }
+      },
+      {
+        text: '收下了，心里记着',
+        result: '你把润喉糖放进口袋，心里暖暖的。没专门去说谢谢，但记住了这个学生。下次多关注关注他。',
+        effect: { mental: 1, studentMental: 1 }
+      },
+      {
+        text: '让课代表还回去，说老师不用',
+        result: '你让课代表还回去，说"谢谢但老师不用"。课代表传了话，那个学生远远看了你一眼，表情有点落寞。',
+        effect: { trustInvolved: -1, studentMental: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_water_loud',
+    title: '上课喝水出声',
+    description: '全班安静做题的时候，后排传来"咕嘟咕嘟"的喝水声，特别明显。那学生仰着脖子喝水，盖子拧得吱吱响。\n\n你看他一眼，他赶紧盖上盖子低下头，耳朵红了。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '走过去轻声说：渴了喝，别出声影响别人',
+        result: '你走过去小声说了句"渴了就喝，别出声"。他点点头，耳朵更红了。后面喝水都是悄悄的，没再出声。',
+        effect: { studentObedience: 1, trustInvolved: 1, studentMental: 1 }
+      },
+      {
+        text: '瞪他一眼，继续讲',
+        result: '你瞪了他一眼，没说话。他立刻把水瓶塞进桌洞，一节课没再动过。',
+        effect: { studentObedience: 1 }
+      },
+      {
+        text: '当众说：要喝出去喝',
+        result: '你说"要喝出去喝，别影响别人"。全班抬头看，他脸一红站起来想走，你摆摆手让他坐下。气氛有点僵。',
+        effect: { studentObedience: 1, studentMental: -2, trustInvolved: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_borrow_chain',
+    title: '借文具连锁反应',
+    description: '有人拍前面人的肩膀，递个眼神，用手比一比。前面的人从笔袋里摸出东西传过去，传着传着就传到了教室另一头。\n\n看起来每个人都在"帮忙"，其实半节课没听，链条上四五个人都分了神。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomTwoStudents: true,
+    choices: [
+      {
+        text: '停下来等他们传完，平静说：文具课前备齐',
+        result: '你停下不讲，看着他们传完。教室安静了，所有人都知道你在看。你说"文具课前备齐"，没人吭声。',
+        effect: { studentObedience: 2, classGrades: 1, managementExp: 1 }
+      },
+      {
+        text: '点名链条上最后一个回答问题',
+        result: '你点了链条最末端的人回答问题。他站起来一脸茫然，旁边的人偷偷比手势。你叹了口气让他坐下。',
+        effect: { studentObedience: 1, classGrades: -1 }
+      },
+      {
+        text: '不管，继续讲',
+        result: '你继续讲题。传文具的链条又持续了一会儿，好在下课铃快响了。但那几个人这节课等于没听。',
+        effect: { studentObedience: -1, classGrades: -2 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_pen_drop_space',
+    title: '捡笔走神',
+    description: '"啪嗒"一声，一支笔掉地上。那学生弯腰去捡，捡起来顺便看看桌洞里有什么，再顺便系个鞋带。\n\n磨磨蹭蹭半分钟才坐好，你这道题已经讲完了。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '等他坐好，把刚才那道题关键步骤重复一遍',
+        result: '你等他坐好了，把刚讲的关键步骤又说了一遍。他有点不好意思，拿出笔记了下来。费了点时间但没白讲。',
+        effect: { classGrades: 1, energy: -1, teachingExp: 1 }
+      },
+      {
+        text: '继续讲，让他自己看笔记',
+        result: '你没停，继续往下讲。他翻了翻同桌的笔记，但看没看懂不好说。后面做题的时候他确实卡了一下。',
+        effect: { classGrades: -1 }
+      },
+      {
+        text: '点名批评他磨蹭',
+        result: '你说"捡个笔要半天，干什么呢"。他脸一红低下头，后面倒是坐得端正了，但情绪明显不对。',
+        effect: { studentObedience: 1, studentMental: -1, trustInvolved: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_doodle',
+    title: '草稿纸乱涂画',
+    description: '你走下讲台巡视，一个学生的草稿纸上写满了东西——名字、歌词、涂鸦，还有反复写的一个字。看起来在做题，其实手没停过笔但没在算。\n\n他发现你站在旁边，赶紧把草稿纸翻到"正经"的一页。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomStudent: true,
+    choices: [
+      {
+        text: '轻声说：草稿纸也要好好用，思路别断',
+        result: '你小声说了句"草稿纸也好好用，思路别断"。他点点头，把那页翻过去了。后面做题确实认真了些。',
+        effect: { classGrades: 1, trustInvolved: 1, studentObedience: 1 }
+      },
+      {
+        text: '敲敲桌子走开',
+        result: '你敲了敲他的桌子，没说话。他缩了缩脖子，把涂鸦那页盖住了。你走开后他又偷偷看了一眼。',
+        effect: { studentObedience: 1 }
+      },
+      {
+        text: '拿起来给全班看',
+        result: '你拿起草稿纸举了一下说"看看，上课画这个"。全班哄笑，他脸通红，一整节课都趴着没抬头。',
+        effect: { studentObedience: 1, studentMental: -2, trustInvolved: -2 }
+      }
+    ]
+  },
+  {
+    id: 'evt_class_deskmate_cover',
+    title: '同桌打掩护',
+    description: '一个学生趴着快睡着了，同桌用胳膊肘碰他，碰完立刻坐端正，假装什么都没发生。配合特别默契，一看就是惯犯。\n\n等你走过去，两个人都睁大眼睛看着你，眼神太"正常"了反而不正常。',
+    requiredAction: ['correct_homework', 'observe'],
+    randomTwoStudents: true,
+    choices: [
+      {
+        text: '只点睡觉那个，让同桌别惯着',
+        result: '你敲了敲趴着的那个的桌子，对同桌说"别老帮他打掩护"。两人都愣了一下，一个坐直了一个低下头。分寸拿捏得刚好。',
+        effect: { studentObedience: 1, trustInvolved: 1, managementExp: 1 }
+      },
+      {
+        text: '两个都点名提醒',
+        result: '你把两人都点了名。一个说"我没睡"，一个说"我也没帮他"。你看了他们一眼，两人都不说话了。',
+        effect: { studentObedience: 1, studentMental: -1 }
+      },
+      {
+        text: '都不管',
+        result: '你看了他们一眼没说话。等你走过去后，同桌又碰了趴着的那个人。配合越来越默契，你回头的时候两人又坐得端端正正。',
+        effect: { studentObedience: -2, classGrades: -1 }
+      }
+    ]
+  }
+]
+
+// 早读看班专属事件池（observe 操作后 20% 概率 roll，先于常规事件判定）
+export const earlyReadEvents = [
+  {
+    id: 'evt_early_late_copy',
+    title: '早读抄作业',
+    timeSlot: 'early_read',
+    description: '早读铃响后五分钟才陆续有人拿出课本。前排几个女生头凑在一起，笔飞快地动，桌上摊着两本练习册——一本抄一本。\n\n你走过去，其中一个赶紧把另一本塞进抽屉，假装在背单词，嘴皮子动得飞快却没出声。',
+    randomTwoStudents: true,
+    condition: (s) => s.weekIndex >= 3,
+    choices: [
+      {
+        text: '没收那本，课下找她们谈：早读是用来读的不是用来补的',
+        result: '你拿走了那本练习册，说"下课来找我"。两人对视一眼，脸红红的。下课后你跟她们谈了谈，她们答应以后早读好好读。',
+        effect: { studentObedience: 2, trustInvolved: -1, managementExp: 1, energy: -1 }
+      },
+      {
+        text: '敲敲桌子提醒，不深究',
+        result: '你敲了敲桌子，说"早读呢"。她们赶紧收起练习册，翻开课本。但抄作业的事没解决，明天大概还会这样。',
+        effect: { studentObedience: 1, classGrades: -1 }
+      },
+      {
+        text: '当没看见',
+        result: '你没管。第二天早读，抄作业的人又多了几个。她们知道你不管，越来越明目张胆。',
+        effect: { studentObedience: -2, classGrades: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_early_dark_morning',
+    title: '冬早天黑',
+    timeSlot: 'early_read',
+    description: '早读时教室灯火通明，窗外一片漆黑。有人打着哈欠进教室，校服领子竖起来，走读生的头发上带着一层霜。\n\n有个学生进门搓着手说"老师早"，声音还哑着，显然没睡醒。',
+    randomStudent: true,
+    condition: (s) => s.weekIndex >= 13 && s.weekIndex <= 22,
+    choices: [
+      {
+        text: '先让大家站着读十分钟清醒清醒',
+        result: '你说"全体起立，站着读十分钟"。教室里一阵桌椅响，站着读确实声音大了不少。十分钟后坐下，眼神清醒了些。',
+        effect: { studentMental: 2, studentObedience: 1, energy: -1 }
+      },
+      {
+        text: '正常开始，声音大点',
+        result: '你说"声音大点，还没睡醒呢"。读书声大了一些，但稀稀拉拉的。有人嘴皮子动不出声，有人偷偷打哈欠。',
+        effect: { studentObedience: 1, studentMental: -1 }
+      },
+      {
+        text: '爱来就来，不点名',
+        result: '你没管迟到和状态。教室里稀稀拉拉，读书声越来越小。有人趴着又睡着了。',
+        effect: { studentObedience: -1, classGrades: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_early_read_quiet',
+    title: '早读没声音',
+    timeSlot: 'early_read',
+    description: '早读课，教室里安安静静的。一半人嘴皮子动不出声，一半人干脆发呆。你站在前面看了一圈，没几个真在读的。\n\n值日班长喊了声"开始早读"，应者寥寥。',
+    involvedStudents: [],
+    condition: (s) => s.weekIndex >= 2 && s.weekIndex <= 6,
+    choices: [
+      {
+        text: '带读十分钟，把声音带起来',
+        result: '你站到讲台上说"跟我读"。你读一句底下跟一句，声音渐渐大了起来。十分钟后你停下来，读书声自己延续下去了。',
+        effect: { classGrades: 1, studentMental: 1, studentObedience: 1, energy: -1 }
+      },
+      {
+        text: '点名几个领读',
+        result: '你点了几个声音大的领读。他们站起来领着读，声音确实大了，但其他人还是嘴皮子动不出声。',
+        effect: { studentObedience: 1, studentMental: -1 }
+      },
+      {
+        text: '随他们，读不读是自己的事',
+        result: '你站在前面看了一会儿，没管。教室里始终安静，有人偷偷看你，见你没反应就继续发呆。',
+        effect: { classGrades: -1, studentObedience: -1 }
+      }
+    ]
+  }
+]
+
+// 晚自习看班专属事件池（observe 操作后 20% 概率 roll，先于常规事件判定）
+export const eveningStudyEvents = [
+  {
+    id: 'evt_evening_phone',
+    title: '晚自习玩手机',
+    timeSlot: 'evening_study',
+    description: '晚自习安静得很，你从后门玻璃看进去，倒数第二排有个学生低着头，桌子底下泛着一块亮光。\n\n他同桌用胳膊肘碰了他一下，他手一抖把亮光捂住，身子坐直了，但耳朵尖红了。',
+    randomStudent: true,
+    condition: (s) => s.weekIndex >= 4,
+    choices: [
+      {
+        text: '后门进去，轻敲他桌面，下课来办公室',
+        result: '你从后门进去，走到他旁边敲了敲桌面。他手机还攥在手里，你伸出手。他磨蹭着交了上来，说"下课来找我"。',
+        effect: { studentObedience: 2, trustInvolved: -1, managementExp: 1, daysSinceDiscipline: 0 }
+      },
+      {
+        text: '站在后门多看一会儿，让他自己收起来',
+        result: '你站在后门没进去。他发现你在看，赶紧把手机塞进桌洞，坐直了。这次收了，但你走后会不会再拿出来不好说。',
+        effect: { studentObedience: 1, classGrades: -1 }
+      },
+      {
+        text: '不管，晚自习嘛',
+        result: '你没管。那块亮光过一会儿又亮了，他大概觉得你没看见。晚自习玩手机的事可能会传开。',
+        effect: { studentObedience: -2, classGrades: -1 }
+      }
+    ]
+  },
+  {
+    id: 'evt_evening_snack',
+    title: '晚自习偷吃',
+    timeSlot: 'evening_study',
+    description: '晚自习第二节课，从后排传来塑料袋窸窸窣窣的声音。你走过去，一个学生嘴边还沾着饼干渣，桌洞里露出半包饼干。\n\n他赶紧咽下去，一本正经地翻开书，但书拿反了。',
+    randomStudent: true,
+    condition: (s) => s.weekIndex >= 3,
+    choices: [
+      {
+        text: '轻声说：吃完这口收起来，下不为例',
+        result: '你弯下腰小声说"吃完这口收起来，下不为例"。他愣了一下，赶紧点头，把饼干塞进桌洞。给了台阶，他领了情。',
+        effect: { studentMental: 1, studentObedience: 1, trustInvolved: 1 }
+      },
+      {
+        text: '没收饼干，站后面吃完',
+        result: '你拿走了饼干让他站后面吃。他嚼着饼干站在教室后面，一脸不自在。纪律是立了，但有点小题大做。',
+        effect: { studentObedience: 1, studentMental: -1 }
+      },
+      {
+        text: '当众点名批评',
+        result: '你说"XX，晚自习偷吃东西"。全班回头看，他嘴边还沾着渣。他脸涨得通红，一整晚都没抬头。',
+        effect: { studentObedience: 1, studentMental: -2, trustInvolved: -2 }
+      }
+    ]
+  },
+  {
+    id: 'evt_evening_question',
+    title: '晚自习堵着问问题',
+    timeSlot: 'evening_study',
+    description: '你刚坐下改作业，就有学生抱着卷子过来，后面还跟着两个。从一道大题问到小题，问着问着有人红了眼眶，说"这题我怎么都想不明白"。\n\n办公室里三个学生围着你，外头走廊还有人探头。',
+    randomStudent: true,
+    condition: (s) => [7, 8, 15, 16, 23, 24, 31, 32].includes(s.weekIndex),
+    choices: [
+      {
+        text: '一个个来，先把思路讲清楚再回自习',
+        result: '你让他们排好队，一个一个讲。讲完第三个已经快下课了，你嗓子都哑了，但他们出去的时候脸上都轻松了不少。',
+        effect: { classGrades: 2, trustInvolved: 2, energy: -2, teachingExp: 1 }
+      },
+      {
+        text: '讲重点，剩下的明天课上说',
+        result: '你挑重点讲了几道，说"剩下的明天课上统一说"。他们有点失望但还是走了。明天记得讲，不然他们会觉得你敷衍。',
+        effect: { classGrades: 1, energy: -1 }
+      },
+      {
+        text: '自习时间别出来，回教室自己想',
+        result: '你说"晚自习别出来，回教室自己想"。他们悻悻地走了。那个红了眼眶的回头看了一眼，你假装没看见。',
+        effect: { classGrades: -1, studentMental: -1, trustInvolved: -1 }
+      }
+    ]
   }
 ]
 
@@ -554,4 +1009,4 @@ export const negativeEvents = [
   }
 ]
 
-export default { randomEvents, negativeEvents }
+export default { randomEvents, negativeEvents, earlyReadEvents, eveningStudyEvents }

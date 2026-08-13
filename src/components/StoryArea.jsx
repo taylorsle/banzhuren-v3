@@ -132,7 +132,7 @@ function StoryParagraph({ item, onTypingComplete, skipAnimation = false }) {
 }
 
 // 主剧情显示区
-function StoryArea({ storyLog, currentChoices, weekChoices, onChoice, onWeekChoice, onContinue, isTyping, phase, onNameSubmit, onSubjectSelect, playerName, displayedIds, onAdvanceWeek, weekIndex, actionPoints }) {
+function StoryArea({ storyLog, currentChoices, weekChoices, onChoice, onWeekChoice, onContinue, phase, onNameSubmit, onSubjectSelect, displayedIds, onAdvanceWeek, weekIndex, actionPoints }) {
   const bottomRef = useRef(null);
   const displayedSet = React.useMemo(() => new Set(displayedIds || []), [displayedIds]);
 

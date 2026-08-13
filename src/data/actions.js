@@ -1,18 +1,3 @@
-// 时间段定义（11个时段）- 周制行动点版后已弃用，仅保留兼容
-export const timeSlots = [
-  { id: "reading", name: "早读", period: "早读" },
-  { id: "morning_1", name: "上午第一节", period: "上午" },
-  { id: "morning_2", name: "上午第二节", period: "上午" },
-  { id: "morning_3", name: "上午第三节", period: "上午" },
-  { id: "morning_4", name: "上午第四节", period: "上午" },
-  { id: "afternoon_1", name: "下午第一节", period: "下午" },
-  { id: "afternoon_2", name: "下午第二节", period: "下午" },
-  { id: "afternoon_3", name: "下午第三节", period: "下午" },
-  { id: "afternoon_4", name: "下午第四节", period: "下午" },
-  { id: "evening_1", name: "晚自习一", period: "晚上" },
-  { id: "evening_2", name: "晚自习二", period: "晚上" }
-]
-
 // 可用操作（周制行动点版）
 // 每周 AP 上限 10，操作消耗 AP
 // mental/energy 不再直接作为行动消耗，保留作内部计算
@@ -65,4 +50,4 @@ export const actions = [
   }
 ]
 
-export default { timeSlots, actions }
+export default { actions }

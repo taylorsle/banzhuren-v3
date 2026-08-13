@@ -354,14 +354,25 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
   if (!results) return null;
 
   const examName = results.examName || `第${examCount}次考试`;
-  const subjectLabels = [
-    { key: 'chinese', label: '语文', full: 150 },
-    { key: 'math', label: '数学', full: 150 },
-    { key: 'english', label: '英语', full: 150 },
-    { key: 'physics', label: '物理', full: 100 },
-    { key: 'chemistry', label: '化学', full: 100 },
-    { key: 'biology', label: '生物', full: 100 }
-  ];
+  // 根据班级类别选择科目标签（'wen'=政史地 / 'li'=物化生）
+  const isWen = classCategory === 'wen';
+  const subjectLabels = isWen
+    ? [
+        { key: 'chinese', label: '语文', full: 150 },
+        { key: 'math', label: '数学', full: 150 },
+        { key: 'english', label: '英语', full: 150 },
+        { key: 'politics', label: '政治', full: 100 },
+        { key: 'history', label: '历史', full: 100 },
+        { key: 'geography', label: '地理', full: 100 }
+      ]
+    : [
+        { key: 'chinese', label: '语文', full: 150 },
+        { key: 'math', label: '数学', full: 150 },
+        { key: 'english', label: '英语', full: 150 },
+        { key: 'physics', label: '物理', full: 100 },
+        { key: 'chemistry', label: '化学', full: 100 },
+        { key: 'biology', label: '生物', full: 100 }
+      ];
 
   const renderRankChange = (change) => {
     if (change == null) return <span className="rank-change none">—</span>;
@@ -708,7 +719,7 @@ function ClassMeetingModal({ themes, onSelect }) {
           </div>
           {speechThemes.length > 0 && (
             <div style={{ marginTop: '16px', borderTop: '1px solid rgba(255,255,255,0.15)', paddingTop: '12px' }}>
-              <div style={{ fontSize: '0.85em', color: '#aaa', marginBottom: '8px', textAlign: 'center' }}>
+              <div style={{ fontSize: '0.85em', color: 'var(--text-muted)', marginBottom: '8px', textAlign: 'center' }}>
                 —— 激励演讲（对不同学生效果不同，多次使用效果递减）——
               </div>
               <div className="event-choices">

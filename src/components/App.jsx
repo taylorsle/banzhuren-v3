@@ -341,7 +341,6 @@ function App() {
   }, []);
 
   const selectedStudent = gameState.students.find(s => s.id === selectedStudentId);
-  const isApExhausted = (gameState.actionPoints || 0) === 0 && gameState.phase === 'playing';
 
   return (
     <div className="app-container">
