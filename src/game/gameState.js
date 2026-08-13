@@ -1,0 +1,3564 @@
+// 游戏状态管理
+import GameData from '../data/gameData.js'
+import TalkData from '../data/talkData.js'
+import UnlockSystem from './unlockSystem.js'
+import {
+  pactRequestEvents,
+  createPact,
+  checkPactsAfterExam,
+  applyPactChoiceEffect,
+  getOngoingPactEffects
+} from '../data/pactSystem.js'
+import {
+  chainTriggerEvents,
+  createChainState,
+  checkChainEvents,
+  applyChainChoice
+} from '../data/chainEvents.js'
+
+// 唯一ID生成器，避免同一毫秒内 Date.now() 重复导致 React key 冲突
+let _idCounter = 0;
+function _uid(prefix) {
+  return `${prefix}_${Date.now()}_${++_idCounter}`;
+}
+
+// storyLog 最大条目数，超出后保留最新的条目，防止长时间游戏卡顿
+const MAX_STORY_LOG = 300;
+function _trimLog(log) {
+  if (log.length > MAX_STORY_LOG) {
+    return log.slice(log.length - MAX_STORY_LOG);
+  }
+  return log;
+}
+
+// 获取学生信任上限（不同性格上限不同）
+function getTrustMax(studentId) {
+  const student = GameData.students.find(s => s.id === studentId);
+  return student?.trustMax || 100;
+}
+
+// 预计算：每个操作对应的事件池
+// 通用事件（无 requiredAction）会出现在所有操作的池中
+// 有 requiredAction 的事件只出现在指定操作的池中
+// 分别构建普通事件池和负面事件池，触发逻辑独立
+const ALL_ACTION_IDS = ['correct_homework', 'talk_student', 'observe', 'call_parent', 'class_meeting'];
+
+function _buildEventPool(eventList) {
+  const pool = {};
+  for (const aid of ALL_ACTION_IDS) pool[aid] = [];
+  for (const evt of eventList) {
+    if (evt.requiredAction && evt.requiredAction.length > 0) {
+      for (const aid of evt.requiredAction) {
+        if (pool[aid]) pool[aid].push(evt);
+      }
+    } else {
+      for (const aid of ALL_ACTION_IDS) pool[aid].push(evt);
+    }
+  }
+  return pool;
+}
+const _randomEventPool = _buildEventPool(GameData.randomEvents || []);
+const _negativeEventPool = _buildEventPool(GameData.negativeEvents || []);
+
+// 从指定操作的事件池中随机选一个可用事件
+function _pickEvent(state, pool, actionId) {
+  const candidates = pool[actionId] || [];
+  const available = candidates.filter(
+    e => !state.eventHistory.includes(e.id) && (!e.condition || e.condition(state))
+  );
+  if (available.length === 0) return null;
+  return available[Math.floor(Math.random() * available.length)];
+}
+
+// ============================================================
+// 周制行动点版 - 核心辅助函数
+// ============================================================
+
+// 值域裁剪
+function _clamp(v, min, max) {
+  return Math.max(min, Math.min(max, v));
+}
+
+// 计算班级 6 个状态字段（周剧情生成的输入）
+// 返回：{ cohesion, classGrades, avgMentalHealth, studyEnthusiasm, disciplineLevel, avgTrust, lastWeekGrades }
+function _calculateStateFields(state) {
+  const students = state.students || [];
+  // 1. 班级平均心理健康（已有字段：cohesion, classGrades）
+  const avgMentalHealth = students.length > 0
+    ? students.reduce((sum, s) => sum + (s.stats?.mental ?? 0), 0) / students.length
+    : 60;
+
+  // 2. 学习热情：成绩 + 心理 + 趋势加权
+  const lastWeekGrades = state.lastWeekFields?.classGrades ?? state.classGrades;
+  const gradeDelta = (state.classGrades - lastWeekGrades);
+  const trendBonus = gradeDelta >= 0 ? 15 : -10;
+  const studyEnthusiasm = _clamp(
+    state.classGrades * 0.4 + avgMentalHealth * 0.4 + trendBonus * 0.2,
+    0, 100
+  );
+
+  // 3. 纪律状况：obedience 均值 + daysSinceDiscipline
+  const avgObedience = students.length > 0
+    ? students.reduce((sum, s) => sum + (s.stats?.obedience ?? 60), 0) / students.length
+    : 60;
+  const disciplinePenalty = _clamp((state.daysSinceDiscipline || 0) * 5, 0, 50);
+  const disciplineLevel = _clamp(
+    avgObedience * 0.6 + (100 - disciplinePenalty) * 0.4,
+    0, 100
+  );
+
+  // 4. 信任度均值
+  const trustMap = state.trustMap || {};
+  const trustValues = Object.values(trustMap);
+  const avgTrust = trustValues.length > 0
+    ? trustValues.reduce((sum, v) => sum + (v || 0), 0) / trustValues.length
+    : 20;
+
+  return {
+    cohesion: state.cohesion || 50,
+    classGrades: state.classGrades || 65,
+    avgMentalHealth: _clamp(avgMentalHealth, 0, 100),
+    studyEnthusiasm,
+    disciplineLevel,
+    avgTrust,
+    lastWeekGrades
+  };
+}
+
+// 字段 → 档位 ID 映射
+function _fieldToTier(field, value) {
+  if (field === 'disciplineLevel') {
+    if (value < 26) return 'chaos';
+    if (value < 51) return 'loose';
+    if (value < 76) return 'orderly';
+    return 'strict';
+  }
+  if (field === 'avgMentalHealth' || field === 'avgTrust') {
+    if (value < 26) return field === 'avgMentalHealth' ? 'crisis' : 'distant';
+    if (value < 46) return field === 'avgMentalHealth' ? 'low' : 'distant';
+    if (value < 71) return field === 'avgMentalHealth' ? 'normal' : 'polite';
+    if (value < 76) return field === 'avgMentalHealth' ? 'good' : 'trust';
+    return field === 'avgMentalHealth' ? 'good' : 'deep';
+  }
+  // 5档：critical | low | mid | good | great
+  if (value < 21) return 'critical';
+  if (value < 41) return 'low';
+  if (value < 61) return 'mid';
+  if (value < 81) return 'good';
+  return 'great';
+}
+
+// 字段优先级（用于同档位时排序）
+const _FIELD_PRIORITY = ['avgMentalHealth', 'cohesion', 'studyEnthusiasm', 'disciplineLevel', 'classGrades', 'avgTrust'];
+
+// 选 top 4 片段：极端值优先 + 变化方向优先 + 字段优先级
+function _selectFragments(state, fields) {
+  const fragments = GameData.storyFragments;
+  const lastWeek = state.lastWeekFields;
+  // 计算每个字段的"优先级分数"：档位越极端分数越高
+  const candidates = [];
+  for (const field of _FIELD_PRIORITY) {
+    const value = fields[field] ?? 50;
+    const tier = _fieldToTier(field, value);
+    const pool = fragments[field]?.[tier];
+    if (!pool || pool.length === 0) continue;
+    // 基础分：5档字段中，离 50 越远分数越高（0→4, 100→4）
+    const distanceScore = Math.abs(value - 50) / 12.5; // 0~4
+    // 变化方向加分：与上周相比变化 >10 点
+    let changeBonus = 0;
+    if (lastWeek && lastWeek[field] !== undefined) {
+      const delta = Math.abs(value - lastWeek[field]);
+      if (delta > 10) changeBonus = 1.5;
+      if (delta > 20) changeBonus = 3;
+    }
+    // 极端值（最高/最低档）额外加分
+    const isExtreme = tier === 'critical' || tier === 'great' || tier === 'chaos' || tier === 'crisis' || tier === 'deep';
+    const extremeBonus = isExtreme ? 2 : 0;
+    const totalScore = distanceScore + changeBonus + extremeBonus;
+    candidates.push({ field, tier, value, score: totalScore, pool });
+  }
+  // 按分数降序，取 top 4
+  candidates.sort((a, b) => b.score - a.score);
+  return candidates.slice(0, 4);
+}
+
+// 互斥规则：检测并处理矛盾的片段组合
+function _resolveConflicts(selected) {
+  if (selected.length < 2) return selected;
+  const conflictPairs = [
+    {
+      check: (a, b) =>
+        a.field === 'cohesion' && a.tier === 'great' &&
+        b.field === 'studyEnthusiasm' && (b.tier === 'critical' || b.tier === 'low'),
+      action: 'demote' // 优先级低的降级
+    },
+    {
+      check: (a, b) =>
+        a.field === 'disciplineLevel' && a.tier === 'strict' &&
+        b.field === 'cohesion' && (b.tier === 'critical' || b.tier === 'low'),
+      action: 'demoteDiscipline'
+    }
+  ];
+  let result = [...selected];
+  for (const pair of conflictPairs) {
+    for (let i = 0; i < result.length; i++) {
+      for (let j = i + 1; j < result.length; j++) {
+        if (pair.check(result[i], result[j]) || pair.check(result[j], result[i])) {
+          // 找到优先级低的，替换为 mid 档
+          const lower = _FIELD_PRIORITY.indexOf(result[i].field) > _FIELD_PRIORITY.indexOf(result[j].field)
+            ? result[i] : result[j];
+          const midTier = _fieldToTier(lower.field, 50);
+          const midPool = GameData.storyFragments[lower.field]?.[midTier];
+          if (midPool) {
+            const idx = result.indexOf(lower);
+            result[idx] = { ...lower, tier: midTier, pool: midPool };
+          }
+        }
+      }
+    }
+  }
+  return result;
+}
+
+// 叙事顺序：纪律/氛围 → 学习 → 心理/信任
+const _NARRATIVE_ORDER = ['disciplineLevel', 'cohesion', 'studyEnthusiasm', 'classGrades', 'avgMentalHealth', 'avgTrust'];
+function _sortByNarrativeOrder(selected) {
+  return [...selected].sort((a, b) =>
+    _NARRATIVE_ORDER.indexOf(a.field) - _NARRATIVE_ORDER.indexOf(b.field)
+  );
+}
+
+// 选桥梁片段：当两个矛盾字段同时入选时插入
+function _pickBridgeFragment(selected) {
+  if (!GameData.bridgeFragments) return null;
+  for (const bridge of GameData.bridgeFragments) {
+    const { matchFields, matchTiers } = bridge;
+    const matched = matchFields.every((f, i) => {
+      const sel = selected.find(s => s.field === f);
+      return sel && matchTiers[i].includes(sel.tier);
+    });
+    if (matched) return bridge;
+  }
+  return null;
+}
+
+// 周剧情生成主入口：返回 { story: 拼接好的文本, emergency: 突发事件或 null }
+function _generateWeekStory(state) {
+  const fields = _calculateStateFields(state);
+  let selected = _selectFragments(state, fields);
+  selected = _resolveConflicts(selected);
+  selected = _sortByNarrativeOrder(selected);
+
+  // 每个字段随机抽一个片段，拼接
+  const fragments = selected.map(sel => {
+    const item = sel.pool[Math.floor(Math.random() * sel.pool.length)];
+    return item;
+  }).filter(Boolean);
+
+  let story = fragments.map(f => f.text).join('\n');
+
+  // 桥梁片段
+  const bridge = _pickBridgeFragment(selected);
+  if (bridge) {
+    story += '\n\n——' + bridge.text;
+  }
+
+  return {
+    story,
+    fields,
+    selected
+  };
+}
+
+// 周叙事预警：根据班级状态收集 bad-ending 路上的缓冲提示文本
+function _collectWeekWarnings(state, fields) {
+  const warnings = [];
+  const f = fields || _calculateStateFields(state);
+
+  // 班级凝聚力过低
+  if ((f.cohesion || 0) < 30) {
+    warnings.push('班里气氛有些散，课间少了打闹声，走廊里三三两两各自走。凝聚力已经偏低，需要注意。');
+  }
+  // 班级平均心理健康过低
+  if ((f.avgMentalHealth || 0) < 40) {
+    warnings.push('几个学生的状态不太对劲，眼神发空，作业也潦草了许多。班级心理整体低迷，持续下去有风险。');
+  }
+  // 班级成绩过低
+  if ((f.classGrades || 0) < 40) {
+    warnings.push('这次周测的均分又掉了，基础题丢分严重。成绩持续下滑，该想办法了。');
+  }
+  // 平均信任度过低
+  if ((f.avgTrust || 0) < 20) {
+    warnings.push('找学生谈话时，他们总是敷衍几句就找借口离开。信任关系还没建立起来，需要多花心思。');
+  }
+  // 心力交瘁风险
+  if (state.burnoutRisk) {
+    warnings.push('最近总觉得力不从心，批改作业时走神，找学生谈话也提不起精神。班级心理低迷已经持续数周，再不改善可能扛不住。');
+  }
+
+  return warnings;
+}
+
+// 突发事件触发判定 + 事件选取
+function _shouldTriggerEmergency(state) {
+  const trig = GameData.emergencyTriggers;
+  if (!trig) return null;
+
+  // W1 强制触发
+  if (trig.forceOnWeek1 && state.weekIndex === 1) {
+    return { reason: 'week1', force: true };
+  }
+  // 寒假周/高考周不触发
+  const vacationWeeks = [20, 21];
+  const gaokaoWeek = 40;
+  if ((trig.skipOnVacation && vacationWeeks.includes(state.weekIndex)) ||
+      (trig.skipOnGaokao && state.weekIndex === gaokaoWeek)) {
+    return null;
+  }
+
+  // 概率累加
+  let chance = trig.baseChance;
+  const fields = _calculateStateFields(state);
+  if (fields.cohesion < 30) chance += trig.cohesionLow;
+  if (fields.avgMentalHealth < 30) chance += trig.mentalHealthLow;
+  const examPreWeeks = [3, 8, 13, 18, 25, 30, 35, 39];
+  if (examPreWeeks.includes(state.weekIndex)) chance += trig.examPreWeek;
+  // 连续 2 周无突发事件
+  if (!state.lastWeekHadEmergency && !state._hadEmergencyTwoWeeksAgo) {
+    // 简化：检查"上周没触发"算 1 次，连续需要再前一周也没触发
+    // 我们用 lastWeekHadEmergency 字段追踪
+  }
+  if (!state.lastWeekHadEmergency) {
+    // 上一周没触发 → 这一周 +15%（简化处理：连续判定改为"只要上 1 周没触发就给加成"）
+    chance += trig.twoWeeksNoEvent;
+  }
+
+  if (Math.random() < chance) {
+    return { reason: 'probability', chance };
+  }
+  return null;
+}
+
+function _pickEmergencyEvent(state) {
+  const events = GameData.emergencyEvents || [];
+  // 过滤：未触发过 + 前置条件通过
+  const available = events.filter(e =>
+    !state.eventHistory.includes(e.id) && (!e.condition || e.condition(state))
+  );
+  if (available.length === 0) return null;
+  const event = available[Math.floor(Math.random() * available.length)];
+  // 事件声明 randomStudent: true 时，随机指定一名涉及学生（不修改原始数据）
+  // 使 studentMental 等效果只作用于该学生，而非全班
+  if (event.randomStudent && GameData.students && GameData.students.length > 0) {
+    const sid = GameData.students[Math.floor(Math.random() * GameData.students.length)].id;
+    return { ...event, involvedStudents: [sid] };
+  }
+  return event;
+}
+
+// AP 检查：当前操作是否可用
+function _canAffordAction(state, action) {
+  if (!action || !action.cost) return false;
+  const cost = action.cost;
+  // AP 检查
+  if (cost.ap > 0 && (state.actionPoints || 0) < cost.ap) return false;
+  // 周限制检查
+  if (action.weeklyLimit) {
+    if (action.id === 'class_meeting' && state.classMeetingThisWeek) return false;
+  }
+  // 寒假周限制：仅联系家长
+  if ([20, 21].includes(state.weekIndex)) {
+    if (action.id !== 'call_parent') return false;
+  }
+  return true;
+}
+
+export default {
+  // 初始状态
+  getInitialState() {
+    return {
+      // 时间系统（周制行动点版）
+      weekIndex: 1,            // 当前周次（1-40）
+      month: 9,                // 当前月份（叙事用）
+      day: 1,                  // 当前日期（叙事用，每月1日重置）
+      weekday: 1,              // 1-7 对应周一到周日
+      timeSlotIndex: 0,        // 保留兼容（周制下无实际意义）
+      absoluteDay: 1,          // 绝对天数（考试调度用），从1开始
+
+      // 班主任信息（固定角色：叶无忧 / 数学老师 / 物化生理综班）
+      playerName: '叶无忧',
+      playerSubject: 'math',
+      classCategory: 'li', // 物化生组合
+
+      // 班主任资源（mental/energy 保留作内部计算，前端只显示 AP）
+      mental: 100,
+      maxMental: 100,
+      energy: 100,
+      maxEnergy: 100,
+
+      // ====== 行动点（AP）系统 - 周制行动点版核心 ======
+      actionPoints: 14,         // 当前剩余 AP
+      maxActionPoints: 14,      // 本周 AP 上限
+      burnoutWeeks: 0,          // 班级心理低迷累计周数
+      burnoutRisk: false,       // 是否触发心力交瘁结局（低迷累计 ≥3 周）
+
+      // 班主任能力
+      teaching: 1,      // 教学能力
+      insight: 1,       // 心理洞察
+      management: 1,    // 管理能力
+
+      // 班级
+      cohesion: 50,     // 班级凝聚力
+      classGrades: 65,  // 班级平均成绩
+      daysSinceDiscipline: 0, // 距离上次"管纪律"（观察/班会）的周数
+      disciplineWarning: false, // 是否已经警告过纪律问题
+      hundredDaysOathDone: false, // 百日誓师是否已触发
+      lastClassDone: false, // 最后一课是否已触发
+      recentTeachCount: 0, // 近期上课次数（周制下逐步弱化）
+
+      // 学生数据（深拷贝）
+      students: JSON.parse(JSON.stringify(GameData.students)),
+
+      // 学生好感度（每个学生对班主任的信任度）
+      trustMap: {
+        1: 20, 2: 20, 3: 35, 4: 15, 5: 20, 6: 20,
+        7: 15, 8: 20, 9: 30, 10: 10, 11: 10, 12: 25
+      },
+
+      // 与每个学生的互动次数（影响信息解锁等级）
+      studentInteractions: {
+        1: 0, 2: 0, 3: 0, 4: 0, 5: 0, 6: 0,
+        7: 0, 8: 0, 9: 0, 10: 0, 11: 0, 12: 0
+      },
+
+      // 观察结果（用于显示观察到了什么）
+      observeResults: null,
+
+      // 谈心状态
+      talkState: null, // null 或 { studentId, step, opening, currentTopic, response, closing, effect }
+
+      // 联系家长状态
+      callParentState: null, // null 或 { step: 'select' | 'call', studentId: null, dialog: [], effect: null }
+
+      // 游戏进度
+      phase: 'playing', // opening | playing | event | exam | talk | call_parent | ending
+      openingIndex: 0,
+      storyLog: [],     // 已显示的剧情
+      currentChoices: null,
+
+      // 事件
+      currentEvent: null,
+      eventHistory: [],
+      eventHistoryDays: [], // 每个事件发生时的 day 值，与 eventHistory 一一对应
+
+      // 考试
+      examCount: 0,
+
+      // 结局
+      ending: null,
+
+      // 资源耗尽提示标记（避免重复弹出提示）
+      lowMentalWarned: false,
+      lowEnergyWarned: false,
+
+      // 教学进度：每个学科已讲授到第几个课题（按进度线顺序）
+      teachingProgress: {},
+      // 近期教学记录：最近一次授课的课题信息，供测验/作业联动
+      // { topic, subject, subjectName, day, timeSlotName }
+      recentTeaching: null,
+      // 最近一次考试的日期，供班会等联动
+      lastExamDay: null,
+
+      // 考试历史记录：每次月考的完整成绩数据
+      // [{ examIndex, examName, day, results: [{ id, name, scores:{...}, total, classRank, gradeRank }], stats: {...} }]
+      examHistory: [],
+
+      // 属性经验值累积（每累积5点经验升1级属性）
+      teachingExp: 0,
+      insightExp: 0,
+      managementExp: 0,
+
+      // 已完成打字动画的剧情条目ID列表（读档时跳过动画）
+      displayedStoryIds: [],
+
+      // ===== 激励演讲 Buff 系统 =====
+      // 每个学生的活跃 buff：{ studentId: { themeKey, startDay, duration, tier, gradeBoostPerDay, comedownPenalty } }
+      speechBuffs: {},
+      // 每个学生的回落期：{ studentId: { penalty, startDay, resolved } }
+      speechComedowns: {},
+      // 本学期演讲次数（考试为分界，考试后重置）
+      speechCountThisSemester: 0,
+      // 上次演讲的 absoluteDay
+      lastSpeechAbsoluteDay: null,
+
+      // ===== 发展路径系统 =====
+      // 每个学生的发展路径状态
+      developmentPaths: (function() {
+        var paths = {};
+        for (var i = 1; i <= 12; i++) {
+          paths[i] = {
+            path: 'undecided',
+            stage: 'exploring',
+            pathTalkCount: 0,
+            leaningPath: null,
+            decidedDay: null,
+            exploredPaths: [],
+            lastPathTalkDay: null
+          };
+        }
+        return paths;
+      })(),
+
+      // 谈心历史记录（话题探索追踪）
+      talkHistory: {},
+
+      // ====== 周制行动点版 - 状态派生字段与历史 ======
+      // 上周班级状态快照（用于周剧情生成的变化方向检测）
+      // 字段：{ cohesion, classGrades, avgMentalHealth, studyEnthusiasm, disciplineLevel, avgTrust }
+      lastWeekFields: null,
+      // 上周是否触发了突发事件（用于"连续2周无事件 +15%"规则）
+      lastWeekHadEmergency: false,
+      // 本周是否已开过班会（每周限 1 次）
+      classMeetingThisWeek: false,
+      // 缓存的周剧情（已生成但未展示）
+      pendingWeekStory: null,
+      // 缓存的本周突发事件（已触发但未展示/选择）
+      pendingEmergency: null,
+
+      // ====== 周叙事队列系统 ======
+      // 叙事队列（advanceWeek 生成，逐条推入 storyLog）
+      weekNarration: null,       // null 或 []（队列数组）
+      weekNarrationIndex: 0,     // 当前推到队列第几条
+      weekChoices: null,         // null 或 { type:'choice', text, options:[{text}] }（内联选项挂起）
+      weekChoiceOptions: null,   // null 或原始选项数组（含 effect/result，供 handleWeekChoice 取用）
+      weekPendingEvent: false,   // 叙事播完后是否有延后的突发事件
+      weekPendingExam: false,    // 叙事播完后是否有延后的考试
+
+      // ====== 约定系统（Pact System） ======
+      activePacts: [],           // 活跃约定列表
+      reviewingPactId: null,     // 当前正在后续事件中处理的约定ID
+      pendingPactEvent: null,    // 考试后待触发的约定后续事件
+      chainStates: []            // 链式持续交互事件状态
+    };
+  },
+
+  // 获取玩家任教学科信息
+  getPlayerSubjectInfo(state) {
+    const subjectId = state.playerSubject || 'chinese';
+    return GameData.subjects[subjectId] || GameData.subjects.chinese;
+  },
+
+  // ============================================================
+  // 周制行动点版 - 核心方法
+  // ============================================================
+
+  // 周结算：每周结束时按 10 步流程执行
+  // 返回处理后的状态
+  advanceWeek(state) {
+    let newState = { ...state };
+
+    // 步骤 0：冻结当前状态快照（用于下周的对比）
+    const currentFields = _calculateStateFields(newState);
+
+    // 步骤 1：AP 清零
+    newState.actionPoints = 0;
+
+    // 步骤 2：教学自动结算（每周自动一次，不消耗 AP）
+    // 公式：classGrades += 1.5 + teaching * 0.5
+    const teachingDelta = 1.5 + (newState.teaching || 1) * 0.5;
+    newState.classGrades = _clamp(newState.classGrades + teachingDelta, 0, 100);
+    newState.teachingExp = (newState.teachingExp || 0) + 2;
+    // 教学经验升级（25 经验升级，原 45 改为 25）
+    while (newState.teachingExp >= 25) {
+      newState.teachingExp -= 25;
+      newState.teaching = Math.min(10, (newState.teaching || 1) + 1);
+      newState.storyLog = _trimLog([...newState.storyLog, {
+        id: _uid('teach_up'),
+        type: 'system',
+        text: '【教学能力提升】'
+      }]);
+    }
+
+    // 步骤 3：学生状态自然变化
+    // 3a. 所有学生 mental -= 0.3
+    // 3b. 所有学生 grades += 0.3
+    // 3c. 若 cohesion < 30，额外 mental -= 0.5
+    const extraMentalDecay = newState.cohesion < 30 ? 0.5 : 0;
+    newState.students = newState.students.map(s => ({
+      ...s,
+      stats: {
+        ...s.stats,
+        mental: _clamp(s.stats.mental - 0.3 - extraMentalDecay, 0, 100),
+        grades: _clamp(s.stats.grades + 0.3, 0, 100)
+      }
+    }));
+    // 3d. 班级凝聚力自然衰减：连续 7 周未管纪律时，每周 -0.3
+    if ((newState.daysSinceDiscipline || 0) >= 7) {
+      newState.cohesion = _clamp(newState.cohesion - 0.3, 0, 100);
+    }
+
+    // 步骤 4：Buff 结算（按 absoluteDay 计算，逻辑保留）
+    // 简化处理：使用原 advanceTime 中的 buff 日结算逻辑（每日一次改为每周一次）
+    // 这里仅做一次：活跃 buff 持续 +1（视为过了 7 天）
+    if (newState.speechBuffs && Object.keys(newState.speechBuffs).length > 0) {
+      const activeBuffs = { ...newState.speechBuffs };
+      const activeComedowns = { ...(newState.speechComedowns || {}) };
+      for (const [sid, buff] of Object.entries(activeBuffs)) {
+        const daysSinceStart = (buff.weekBoostCount || 0) + 1;
+        buff.weekBoostCount = daysSinceStart;
+        // 简化：buff 持续 4 周
+        if (daysSinceStart >= 4) {
+          delete activeBuffs[sid];
+        }
+      }
+      newState.speechBuffs = activeBuffs;
+    }
+
+    // 步骤 5：周剧情生成（拆分为可逐条推进的叙事队列，不再一次性塞入 storyLog）
+    const storyResult = _generateWeekStory(newState);
+    // 保存状态快照
+    newState.lastWeekFields = {
+      cohesion: newState.cohesion,
+      classGrades: newState.classGrades,
+      avgMentalHealth: storyResult.fields.avgMentalHealth,
+      studyEnthusiasm: storyResult.fields.studyEnthusiasm,
+      disciplineLevel: storyResult.fields.disciplineLevel,
+      avgTrust: storyResult.fields.avgTrust
+    };
+
+    // 记录正在结算的周次（步骤 8 会把 weekIndex 推进到下一周）
+    // settledWeek 是"即将进入/正在展示"的周数 = 当前weekIndex + 1
+    // 例如：第1周结束点推进 → settledWeek=2 → 展示第2周的叙事和事件，然后进入第2周
+    const settledWeek = (newState.weekIndex || 1) + 1;
+
+    // ===== 组装本周叙事队列 =====
+    // 队列元素：{kind:'story', id, type, text, speaker?, speakerType?} 或 {kind:'choice', id, prompt, options}
+    const narration = [];
+
+    // 5a. 周标题
+    narration.push({
+      kind: 'story', id: _uid('wk_head'), type: 'scene',
+      text: `—— 第 ${settledWeek} 周 ——`
+    });
+
+    // 5b. 季节笔记
+    const seasonNote = GameData.getSeasonNote ? GameData.getSeasonNote(settledWeek) : null;
+    if (seasonNote) {
+      narration.push({ kind: 'story', id: _uid('wk_season'), type: 'narrator', text: seasonNote });
+    }
+
+    // 5c. 计划内周事件（按大纲阶段填充的关键周）
+    const scheduled = GameData.weekEvents ? GameData.weekEvents[settledWeek] : null;
+    if (scheduled && scheduled.segs) {
+      scheduled.segs.forEach(seg => {
+        narration.push({ kind: 'story', id: _uid('wk_evt'), ...seg });
+      });
+      // 事件自带内联选项：segs 播完后出现，仿开场剧情的循序渐进交互
+      if (scheduled.choice) {
+        narration.push({
+          kind: 'choice', id: _uid('wk_choice'),
+          prompt: scheduled.choice.prompt,
+          options: scheduled.choice.options
+        });
+      }
+    }
+
+    // 5c2. 约定请求事件（学生主动提出让步请求，可创建约定）
+    const pactReq = pactRequestEvents[settledWeek];
+    if (pactReq && !newState.eventHistory.includes(pactReq.id)) {
+      // 记录到历史，避免重复触发
+      newState.eventHistory = [...newState.eventHistory, pactReq.id];
+      pactReq.segs.forEach(seg => {
+        narration.push({ kind: 'story', id: _uid('pact_req'), ...seg });
+      });
+      if (pactReq.choice) {
+        narration.push({
+          kind: 'choice', id: _uid('pact_req_choice'),
+          prompt: pactReq.choice.prompt,
+          options: pactReq.choice.options
+        });
+      }
+    }
+
+    // 5c3. 链式持续交互事件（触发 + 验证）
+    // 5c3a. 触发事件（第一次选择）
+    Object.values(chainTriggerEvents).forEach(trigger => {
+      if (trigger.triggerWeek !== settledWeek) return;
+      if (newState.eventHistory.includes(trigger.id)) return;
+      if (trigger.condition && !trigger.condition(newState)) return;
+      newState.eventHistory = [...newState.eventHistory, trigger.id];
+      trigger.segs.forEach(seg => {
+        narration.push({ kind: 'story', id: _uid('chain_trig'), ...seg });
+      });
+      if (trigger.choice) {
+        narration.push({
+          kind: 'choice', id: _uid('chain_trig_choice'),
+          prompt: trigger.choice.prompt,
+          options: trigger.choice.options
+        });
+      }
+    });
+    // 5c3b. 验证事件（检查是否有链式事件到了验证周）
+    const chainResult = checkChainEvents(newState, settledWeek);
+    if (chainResult.updatedChains) {
+      newState.chainStates = chainResult.updatedChains;
+    }
+    if (chainResult.followup) {
+      const fu = chainResult.followup;
+      fu.segs.forEach(seg => {
+        narration.push({ kind: 'story', id: _uid('chain_fu'), ...seg });
+      });
+      if (fu.choice) {
+        narration.push({
+          kind: 'choice', id: _uid('chain_fu_choice'),
+          prompt: fu.choice.prompt,
+          options: fu.choice.options
+        });
+      }
+    }
+
+    // 5d. 状态驱动的氛围片段（本周观察），每条单独成段，逐条推进
+    if (storyResult.selected && storyResult.selected.length > 0) {
+      storyResult.selected.forEach((sel, idx) => {
+        const pool = sel.pool || [];
+        if (pool.length === 0) return;
+        const frag = pool[Math.floor(Math.random() * pool.length)];
+        if (frag && frag.text) {
+          narration.push({
+            kind: 'story', id: _uid('wk_frag'),
+            type: 'narrator',
+            text: idx === 0 ? `【本周观察】${frag.text}` : frag.text
+          });
+        }
+      });
+    }
+
+    // 5e. 阶段预警（走向 bad ending 路上的缓冲提示）
+    const warnings = _collectWeekWarnings(newState, storyResult.fields);
+    warnings.forEach(w => {
+      narration.push({ kind: 'story', id: _uid('wk_warn'), type: 'narrator', text: w });
+    });
+
+    // 步骤 6：突发事件判定（延后到叙事播完后弹出 EventModal）
+    const emergencyDecision = _shouldTriggerEmergency(newState);
+    let hadEmergency = false;
+    let pendingEvent = null;
+    if (emergencyDecision) {
+      const event = _pickEmergencyEvent(newState);
+      if (event) {
+        hadEmergency = true;
+        pendingEvent = event;
+        // 记录到历史
+        if (!newState.eventHistory.includes(event.id)) {
+          newState.eventHistory = [...newState.eventHistory, event.id];
+          newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay];
+        }
+      }
+    }
+    newState.lastWeekHadEmergency = hadEmergency;
+
+    // 步骤 7：考试检查（延后到叙事播完后弹出考试结算）
+    const examInfo = this.getExamScheduleForWeek(settledWeek);
+    let pendingExam = false;
+    if (examInfo) {
+      newState.examCount = (newState.examCount || 0) + 1;
+      newState.lastExamDay = newState.day;
+      newState.speechCountThisSemester = 0;
+      newState.speechBuffs = {};
+      newState.speechComedowns = {};
+      newState.currentExamInfo = examInfo;
+      pendingExam = true;
+      // 考试叙事作为队列末尾的一条
+      const examNarr = this._getExamNarrative(newState.examCount, examInfo);
+      narration.push({ kind: 'story', id: _uid('exam_announce'), type: 'narrator', text: examNarr });
+    }
+
+    // 步骤 8：周推进（weekIndex++, absoluteDay += 7）
+    newState.weekIndex = (newState.weekIndex || 1) + 1;
+    newState.absoluteDay = (newState.absoluteDay || 1) + 7;
+    newState.day = this._calculateDayForWeek(newState.weekIndex, newState.month);
+
+    // AP 重置：常规 14 / 寒假 8 / 高考 0（由 UI 层在 W40 处理）
+    if ([20, 21].includes(newState.weekIndex)) {
+      newState.maxActionPoints = 8;
+    } else {
+      newState.maxActionPoints = 14;
+    }
+    newState.actionPoints = newState.maxActionPoints;
+    newState.classMeetingThisWeek = false;
+    newState.daysSinceDiscipline = (newState.daysSinceDiscipline || 0) + 1;
+    newState.weekday = 1;
+    newState.timeSlotIndex = 0;
+
+    // 步骤 9：Burnout 判定（基于班级平均心理健康）
+    const avgMentalHealth = newState.students.reduce((sum, s) => sum + (s.stats.mental || 0), 0) / newState.students.length;
+    if (avgMentalHealth < 40) {
+      newState.burnoutWeeks = (newState.burnoutWeeks || 0) + 1;
+    } else if (avgMentalHealth >= 50) {
+      newState.burnoutWeeks = 0;
+    }
+    newState.burnoutRisk = newState.burnoutWeeks >= 3;
+
+    // 步骤 10：结局检查（高考后）—— 若本周有考试则延后到考试结算后再判（避免跳过高考）
+    if (!pendingExam && (newState.weekIndex > 40 || (newState.examCount && newState.examCount >= 8))) {
+      const ending = this.checkEnding(newState);
+      if (ending) {
+        newState.phase = 'ending';
+        newState.ending = ending;
+      }
+    }
+
+    // 月份更新（叙事用）
+    newState.month = this._weekToMonth(newState.weekIndex);
+
+    // ===== 决定推进后的相位 =====
+    // 有叙事队列 → 进入 week_narrating，逐条推进；突发事件/考试/结局等队列播完后再触发
+    newState.weekNarration = narration;
+    newState.weekNarrationIndex = 0;
+    newState.weekChoices = null;
+    newState.weekChoiceOptions = null;
+    newState.weekPendingEvent = !!pendingEvent;
+    newState.weekPendingExam = pendingExam;
+    if (pendingEvent) newState.currentEvent = pendingEvent;
+
+    if (newState.phase !== 'ending') {
+      if (narration.length > 0) {
+        newState.phase = 'week_narrating';
+        // 立即推入第一条，让玩家看到本周开场（其余点击继续逐条展开）
+        newState = this._pushNextNarration(newState);
+      } else if (newState.weekPendingEvent) {
+        newState.phase = 'event';
+      } else if (newState.weekPendingExam) {
+        newState.phase = 'exam';
+      } else {
+        newState.phase = 'playing';
+      }
+    }
+
+    return newState;
+  },
+
+  // 把队列中下一条非选项叙事推入 storyLog；遇到选项则挂起（weekChoices）
+  _pushNextNarration(state) {
+    let s = { ...state };
+    const queue = s.weekNarration || [];
+    let i = s.weekNarrationIndex || 0;
+    while (i < queue.length) {
+      const item = queue[i];
+      if (item.kind === 'choice') {
+        // 挂起内联选项，等待玩家选择
+        s.weekChoices = { type: 'choice', text: item.prompt, options: item.options.map(o => ({ text: o.text })) };
+        s.weekChoiceOptions = item.options;
+        s.weekNarrationIndex = i + 1; // 选项本身已消费，选择后从下一条继续
+        return s;
+      }
+      // story 段落推入日志
+      const logItem = { id: item.id || _uid('wk_seg'), type: item.type || 'narrator', text: item.text || '' };
+      if (item.speaker) logItem.speaker = item.speaker;
+      if (item.speakerType) logItem.speakerType = item.speakerType;
+      s.storyLog = _trimLog([...s.storyLog, logItem]);
+      i++;
+    }
+    s.weekNarrationIndex = i;
+    return s;
+  },
+
+  // 玩家点击屏幕继续：推进下一条叙事；队列播完后转入延后的 突发/考试/结局/playing
+  advanceWeekNarration(state) {
+    if (state.phase !== 'week_narrating') return state;
+    // 选项挂起中：不自动推进，等玩家选
+    if (state.weekChoices) return state;
+
+    let s = { ...state };
+    const queue = s.weekNarration || [];
+    if ((s.weekNarrationIndex || 0) >= queue.length) {
+      // 队列已播完 → 转入延后相位
+      s.weekNarration = [];
+      s.weekNarrationIndex = 0;
+      s.weekChoices = null;
+      s.weekChoiceOptions = null;
+      if (s.weekPendingEvent) {
+        s.weekPendingEvent = false;
+        s.phase = 'event';
+      } else if (s.weekPendingExam) {
+        s.weekPendingExam = false;
+        s.phase = 'exam';
+      } else {
+        s.phase = 'playing';
+      }
+      return s;
+    }
+    s = this._pushNextNarration(s);
+    return s;
+  },
+
+  // 处理本周叙事中的内联选项（仿开场剧情选择）
+  handleWeekChoice(state, choiceIndex) {
+    if (!state.weekChoices || !state.weekChoiceOptions) return state;
+    const options = state.weekChoiceOptions;
+    const choice = options[choiceIndex];
+    if (!choice) return state;
+
+    let newState = { ...state };
+    const effect = choice.effect || {};
+
+    // 选项文本进日志（玩家说的话）
+    newState.storyLog = _trimLog([...newState.storyLog, {
+      id: _uid('wk_choice_self'),
+      type: 'dialogue', speaker: '你', speakerType: 'self',
+      text: choice.text.replace(/[「」]/g, '')
+    }]);
+
+    // 应用效果（与 handleEventChoice 同构，单次不超过 ±5）
+    if (effect.cohesion) newState.cohesion = _clamp(newState.cohesion + effect.cohesion, 0, 100);
+    if (effect.classGrades) newState.classGrades = _clamp(newState.classGrades + effect.classGrades, 0, 100);
+    if (effect.mental) newState.mental = _clamp(newState.mental + effect.mental, 0, newState.maxMental);
+    if (effect.energy) newState.energy = _clamp(newState.energy + effect.energy, 0, newState.maxEnergy);
+    if (effect.management) newState.management = Math.min(10, newState.management + effect.management);
+    if (effect.studentMental) {
+      newState.students = newState.students.map(s => ({
+        ...s, stats: { ...s.stats, mental: _clamp(s.stats.mental + effect.studentMental, 0, 100) }
+      }));
+    }
+    if (effect.trust) {
+      const tm = { ...newState.trustMap };
+      Object.keys(effect.trust).forEach(sid => {
+        const id = parseInt(sid);
+        tm[id] = _clamp((tm[id] || 0) + effect.trust[sid], 0, 100);
+      });
+      newState.trustMap = tm;
+    }
+    if (effect.trustMap) {
+      const tm = { ...newState.trustMap };
+      Object.keys(effect.trustMap).forEach(sid => {
+        const id = parseInt(sid);
+        const maxTrust = getTrustMax(id);
+        tm[id] = _clamp((tm[id] || 0) + effect.trustMap[sid], 0, maxTrust);
+      });
+      newState.trustMap = tm;
+    }
+    if (effect.studentsApply) {
+      newState.students = newState.students.map(s => {
+        const newStats = { ...s.stats };
+        if (effect.studentsApply.mental) newStats.mental = _clamp(newStats.mental + effect.studentsApply.mental, 0, 100);
+        if (effect.studentsApply.grades) newStats.grades = _clamp(newStats.grades + effect.studentsApply.grades, 0, 100);
+        if (effect.studentsApply.obedience) newStats.obedience = _clamp(newStats.obedience + effect.studentsApply.obedience, 0, 100);
+        return { ...s, stats: newStats };
+      });
+    }
+
+    // 约定系统：创建约定
+    if (effect.createPact) {
+      const newPact = createPact(newState, effect.createPact);
+      newState.activePacts = [...(newState.activePacts || []), newPact];
+    }
+
+    // 链式事件：创建/延续/结束
+    if (effect.setChain) {
+      const newChain = createChainState(newState, effect.setChain);
+      newState.chainStates = [...(newState.chainStates || []), newChain];
+    }
+    if (effect.continueChain || effect.endChain) {
+      newState.chainStates = applyChainChoice(newState, effect);
+    }
+
+    // 经验值（周事件选项也可能给经验）
+    if (effect.insightExp) {
+      newState.insightExp = (newState.insightExp || 0) + effect.insightExp;
+      while (newState.insightExp >= 45) {
+        newState.insightExp -= 45;
+        newState.insight = Math.min(10, newState.insight + 1);
+      }
+    }
+
+    // 结果文本进日志
+    if (choice.result) {
+      newState.storyLog = _trimLog([...newState.storyLog, {
+        id: _uid('wk_choice_result'),
+        type: 'narrator', text: choice.result
+      }]);
+    }
+
+    // 清除选项挂起，等玩家点击继续推进下一条
+    newState.weekChoices = null;
+    newState.weekChoiceOptions = null;
+    return newState;
+  },
+
+  // 根据周序号获取考试信息（替代原 getExamScheduleForDay）
+  getExamScheduleForWeek(weekIndex) {
+    // 考试周映射：W4/W9/W14/W19/W26/W31/W36/W40
+    const examMap = {
+      4:  { day: 28, name: '第一次月考', type: 'monthly' },
+      9:  { day: 63, name: '期中考试', type: 'midterm' },
+      14: { day: 98, name: '第二次月考', type: 'monthly' },
+      19: { day: 133, name: '期末考试', type: 'final' },
+      26: { day: 182, name: '一模', type: 'mock' },
+      31: { day: 217, name: '二模', type: 'mock' },
+      36: { day: 252, name: '三模', type: 'mock' },
+      40: { day: 280, name: '高考', type: 'gaokao' }
+    };
+    return examMap[weekIndex] || null;
+  },
+
+  // 周序号 → 月份
+  _weekToMonth(weekIndex) {
+    if (weekIndex <= 4) return 9;
+    if (weekIndex <= 8) return 10;
+    if (weekIndex <= 12) return 11;
+    if (weekIndex <= 16) return 12;
+    if (weekIndex <= 19) return 1;
+    if (weekIndex <= 21) return 2; // 寒假
+    if (weekIndex <= 24) return 2;
+    if (weekIndex <= 28) return 3;
+    if (weekIndex <= 32) return 4;
+    if (weekIndex <= 36) return 5;
+    return 6;
+  },
+
+  // 根据周序号和月份计算 day
+  _calculateDayForWeek(weekIndex, month) {
+    // 简化：每月按 4 周算，每月第 1 周 day=1
+    const weekInMonth = ((weekIndex - 1) % 4) + 1;
+    return (weekInMonth - 1) * 7 + 1;
+  },
+
+  // 考试叙事文本
+  _getExamNarrative(examCount, examInfo) {
+    const examNarratives = {
+      1: `年级组长在办公室递来一沓试卷："明天全校统一月考，各班做好准备。"\n\n你接过试卷袋，心里默默盘算——这是孩子们开学以来的第一次正式考试。\n\n不管结果如何，这都是一次重要的摸底。`,
+      2: `期中考试的通知贴在了公告栏上。\n\n这一次考试范围比月考大得多，涵盖了半个学期的内容。年级组要求各班做好考前动员。`,
+      3: `第二次月考如期而至。\n\n和上一次相比，你对学生们的了解加深了不少。`,
+      4: `期末考试的钟声即将敲响。\n\n这是上学期的收官之战，也是对整个学期教学成果的检验。`,
+      5: `一模来了。\n\n高三下学期，第一次模拟考试。所有人都知道，一模的成绩最接近高考水平。`,
+      6: `二模紧随其后。\n\n距离高考只剩不到一百天。二模的意义在于查缺补漏。`,
+      7: `三模，最后一次模拟考试。\n\n距离高考只有一个月了。三模通常偏简单，目的是给学生建立信心。`,
+      8: `高考。\n\n十二年的寒窗苦读，浓缩在这两天。\n\n你站在校门口，看着学生们一个个走进考场。能做的都做了。剩下的，交给他们自己。`
+    };
+    return examNarratives[examCount] || `${examInfo.name}到了。`;
+  },
+
+  // 周制行动点版 - 主操作入口
+  // 替代原 performAction 的 AP 版本
+  performWeeklyAction(state, actionId) {
+    const action = GameData.actions.find(a => a.id === actionId);
+    if (!action) return state;
+    // AP / 周限制检查
+    if (!_canAffordAction(state, action)) return state;
+
+    let newState = { ...state };
+
+    // 扣除 AP
+    const apCost = action.cost?.ap || 0;
+    newState.actionPoints = Math.max(0, (newState.actionPoints || 0) - apCost);
+
+    // 应用效果
+    const effect = action.effect || {};
+    if (effect.apGain) {
+      newState.actionPoints = Math.min(newState.maxActionPoints || 10, newState.actionPoints + effect.apGain);
+    }
+    if (effect.classGrades) newState.classGrades = _clamp(newState.classGrades + effect.classGrades, 0, 100);
+    if (effect.cohesion) newState.cohesion = _clamp(newState.cohesion + effect.cohesion, 0, 100);
+    if (effect.studentMental) {
+      newState.students = newState.students.map(s => ({
+        ...s,
+        stats: { ...s.stats, mental: _clamp(s.stats.mental + effect.studentMental, 0, 100) }
+      }));
+    }
+    if (effect.studentObedience) {
+      newState.students = newState.students.map(s => ({
+        ...s,
+        stats: { ...s.stats, obedience: _clamp(s.stats.obedience + effect.studentObedience, 0, 100) }
+      }));
+    }
+    if (effect.mental) newState.mental = _clamp(newState.mental + effect.mental, 0, newState.maxMental);
+    if (effect.energy) newState.energy = _clamp(newState.energy + effect.energy, 0, newState.maxEnergy);
+
+    // 经验值
+    if (effect.teachingExp) {
+      newState.teachingExp = (newState.teachingExp || 0) + effect.teachingExp;
+      while (newState.teachingExp >= 25) {
+        newState.teachingExp -= 25;
+        newState.teaching = Math.min(10, (newState.teaching || 1) + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, { id: _uid('teach_up'), type: 'system', text: '【教学能力提升】' }]);
+      }
+    }
+    if (effect.insightExp) {
+      newState.insightExp = (newState.insightExp || 0) + effect.insightExp;
+      while (newState.insightExp >= 45) {
+        newState.insightExp -= 45;
+        newState.insight = Math.min(10, (newState.insight || 1) + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, { id: _uid('insight_up'), type: 'system', text: '【洞察能力提升】' }]);
+      }
+    }
+    if (effect.managementExp) {
+      newState.managementExp = (newState.managementExp || 0) + effect.managementExp;
+      while (newState.managementExp >= 45) {
+        newState.managementExp -= 45;
+        newState.management = Math.min(10, (newState.management || 1) + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, { id: _uid('mgmt_up'), type: 'system', text: '【管理能力提升】' }]);
+      }
+    }
+    // 观察 / 班会算"管纪律"
+    if (actionId === 'observe' || actionId === 'class_meeting') {
+      newState.daysSinceDiscipline = 0;
+      newState.disciplineWarning = false;
+    }
+    // 班会限 1 次
+    if (actionId === 'class_meeting') {
+      newState.classMeetingThisWeek = true;
+    }
+
+    // 谈心 / 联系家长 / 观察 触发的具体逻辑（兼容旧代码路径）
+    // 这些由 App.jsx 调起 startTalk / startCallParent / observeClass 后再回到这里
+    // 如果直接调用 performWeeklyAction 处理这些，需要返回 state 让上层继续走流程
+    if (actionId === 'talk_student' || actionId === 'call_parent' || actionId === 'observe') {
+      // 这三个需要走特殊流程（弹窗），但 AP 已经扣除
+      // 调用方应该先调用 startTalk / startCallParent / observeClass 而不是 performWeeklyAction
+      // 这里给一个保险：直接应用通用效果
+      if (actionId === 'observe') {
+        // 观察完成：解锁学生隐藏信息（由 observeClass 处理）
+        // 这里只扣 AP + 触发观察效果
+      }
+    }
+
+    // 为"直接结算"类操作（批改作业、班会）生成操作叙事
+    // 这两个不走弹窗流程，若不补叙事，玩家点完后看不到任何反馈（bug 修复）
+    if (actionId === 'correct_homework' || actionId === 'class_meeting') {
+      const narrative = this.generateActionNarrative(newState, actionId);
+      if (narrative) {
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('action_' + actionId),
+          type: 'narrator',
+          text: narrative
+        }]);
+      }
+    }
+
+    return newState;
+  },
+
+  // 检查是否触发结局（基于新机制：burnoutRisk）
+  checkEndingV2(state) {
+    // 高考后或 weekIndex > 40
+    if ((state.examCount || 0) < 8) return null;
+
+    const gaokaoResult = state.examHistory && state.examHistory.length > 0
+      ? state.examHistory[state.examHistory.length - 1]
+      : null;
+    let gaokaoScore = 65;
+    if (gaokaoResult && gaokaoResult.averageScore) {
+      gaokaoScore = Math.max(0, Math.min(100, (gaokaoResult.averageScore - 300) / 4.5));
+    }
+    const finalScore = state.classGrades * 0.3 + gaokaoScore * 0.7;
+    const cohesion = state.cohesion;
+    // 关键修改：burnout 判定用 burnoutRisk 字段
+    const isBurnout = state.burnoutRisk === true;
+
+    // 主结局维度
+    let mainEnding;
+    if (finalScore > 62 && cohesion > 70) mainEnding = 'elite';
+    else if (cohesion > 80) mainEnding = 'warm';
+    else if (finalScore > 44) mainEnding = 'growth';
+    else if (cohesion < 20) mainEnding = 'chaos';
+    else mainEnding = 'growth';
+
+    // 结局文本（与原版对齐）
+    const endings = {
+      elite: {
+        normal: { id: 'ending_elite', name: '桃李满天下', type: 'best',
+          description: '全班发挥出色，多人考入顶尖学府。你站在毕业典礼的讲台上，看着台下一张张笑脸，知道这一年的辛苦都值了。' },
+        burnout: { id: 'ending_elite_burnout', name: '桃李满天下·燃尽', type: 'bittersweet',
+          description: '孩子们考得都很好，但高考结束的第二天你就因为过度劳累住进了医院。看着家长群里满屏的感谢，你躺在病床上笑了笑。' }
+      },
+      warm: {
+        normal: { id: 'ending_warm', name: '温暖的回忆', type: 'good',
+          description: '也许成绩不是最好的，但这一年成为了所有人最珍贵的回忆。' },
+        burnout: { id: 'ending_warm_burnout', name: '温暖的回忆·燃尽', type: 'bittersweet',
+          description: '这一年你把所有的爱都给了学生，但送走他们之后你申请了长假。' }
+      },
+      growth: {
+        normal: { id: 'ending_growth', name: '各自的成长', type: 'normal',
+          description: '每个人都找到了自己的方向，走向了不同的未来。这一年他们都长大了，你也是。' },
+        burnout: { id: 'ending_burnout', name: '心力交瘁', type: 'bittersweet',
+          description: '你拼尽了全力，孩子们也算正常发挥，但你知道油尽灯枯了。这一年你瘦了十斤，失眠了无数个夜晚。' }
+      },
+      chaos: {
+        normal: { id: 'ending_chaos', name: '失控的班级', type: 'bad',
+          description: '班级彻底失控，你被调离了岗位。' },
+        burnout: { id: 'ending_chaos_burnout', name: '满盘皆输', type: 'bad',
+          description: '你累垮了，班级也没管好。高考成绩一塌糊涂。' }
+      }
+    };
+
+    return endings[mainEnding][isBurnout ? 'burnout' : 'normal'];
+  },
+
+  // 学生类型分类（用于作业影响）
+  _studentType(id) {
+    const diligent = [1, 3, 6, 8, 9]; // 自觉型
+    const lazy = [2, 7, 10]; // 放纵型
+    if (diligent.includes(id)) return 'diligent';
+    if (lazy.includes(id)) return 'lazy';
+    return 'middle';
+  },
+
+  // 每月天数（高三学年：9月~次年6月）
+  daysInMonth: {
+    9: 30, 10: 31, 11: 30, 12: 31,
+    1: 31, 2: 28, 3: 31, 4: 30, 5: 31, 6: 30,
+    7: 31, 8: 31
+  },
+
+  // 月份顺序（高三学年从9月开始，跨年到次年6月）
+  monthOrder: [9, 10, 11, 12, 1, 2, 3, 4, 5, 6],
+
+  // 获取当前月份的天数
+  getDaysInMonth(month) {
+    return this.daysInMonth[month] || 30;
+  },
+  // 生成操作剧情描述
+  generateActionNarrative(state, actionId) {
+    const students = state.students;
+    const topStudent = students.reduce((a, b) => a.stats.grades > b.stats.grades ? a : b);
+    const bottomStudent = students.reduce((a, b) => a.stats.grades < b.stats.grades ? a : b);
+    const randomStudent = students[Math.floor(Math.random() * students.length)];
+    const randomStudent2 = students[Math.floor(Math.random() * students.length)];
+    const _ta = (s) => s.gender === '女' ? '她' : '他';
+    const randomTa = _ta(randomStudent);
+
+    switch (actionId) {
+      case 'class_meeting': {
+        const lowCohesion = state.cohesion < 40;
+        let theme;
+        if (lowCohesion) {
+          theme = { name: '班级建设', text: '你让大家自由发言，说说对班级的建议和期望。一开始没人敢说话，后来渐渐活跃起来。', effect: '有人提议搞学习小组，有人建议多组织集体活动，气氛很热烈。' };
+        } else {
+          theme = { name: '励志动员', text: '你站在讲台上，给大家讲了几个往届学长学姐的故事——有人从年级两百名冲进前五十，有人咬牙坚持最后三个月逆袭成功。', effect: '教室里的气氛渐渐热烈起来，不少学生的眼睛里燃起了斗志。' };
+        }
+        return `班会课开始了。你关上教室门，转过身面对全班。\n\n「今天的班会主题是——${theme.name}。」\n\n${theme.text}\n\n${theme.effect}\n\n下课铃响的时候，你感觉和学生们之间的距离好像又近了一点。`;
+      }
+
+      case 'correct_homework': {
+        const findings = [
+          `${topStudent.name}的作业一如既往地工整，每道题都写得清清楚楚。${bottomStudent.name}的作业本上大片空白，显然是不会做。`,
+          `你发现${randomStudent.name}和${randomStudent2.name}的作业错得一模一样，连错误的步骤都完全相同——明显是抄的。`,
+          `有几道题全班错得都很集中，看来这个知识点你讲得还不够清楚，下次课得再强调一下。`,
+          `${randomStudent.name}的作业进步很大，字迹比以前工整多了，正确率也提高了不少。你在${randomTa}的本子上写了一句「继续加油」。`
+        ];
+        const finding = findings[Math.floor(Math.random() * findings.length)];
+        return `办公室里很安静，只有笔尖划过纸面的沙沙声。\n\n你一本一本地批改着学生的作业，红笔在纸上游走。有的作业赏心悦目，有的则让人头疼。你一边改一边在旁边的本子上记下普遍存在的问题，准备下次课集中讲解。\n\n${finding}\n\n改完最后一本，你揉了揉有些发酸的眼睛，把作业本按学号整理好。`;
+      }
+
+      default:
+        return null;
+    }
+  },
+
+  // 开始谈心（打开学生选择列表）
+  startTalk(state) {
+    if (state.phase !== 'playing') return state;
+    if (state.mental < 20 || state.energy < 5) return state;
+
+    return {
+      ...state,
+      phase: 'talk',
+      talkState: {
+        step: 'select', // select | opening | topics | response | closing
+        studentId: null,
+        opening: null,
+        currentTopic: null,
+        response: null,
+        closing: null,
+        effect: null
+      }
+    };
+  },
+
+  // 选择谈心学生
+  selectTalkStudent(state, studentId) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+
+    const student = state.students.find(s => s.id === studentId);
+    if (!student) return state;
+
+    const trust = state.trustMap[studentId] || 20;
+    const opening = TalkData.getOpening(studentId, trust, student.stats.mental);
+
+    return {
+      ...state,
+      talkState: {
+        ...state.talkState,
+        step: 'opening',
+        studentId: studentId,
+        opening: opening
+      }
+    };
+  },
+
+  // 谈心继续（从开场到话题选择）
+  advanceTalk(state) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+
+    const { step } = state.talkState;
+
+    if (step === 'opening') {
+      return {
+        ...state,
+        talkState: {
+          ...state.talkState,
+          step: 'topics'
+        }
+      };
+    }
+
+    if (step === 'response') {
+      // 如果有路径选项，先进入选项阶段；否则直接进入结束
+      if (state.talkState._pathOptions && state.talkState._pathOptions.length > 0) {
+        return {
+          ...state,
+          talkState: {
+            ...state.talkState,
+            step: 'options'
+          }
+        };
+      }
+      const closing = TalkData.getClosing(
+        state.talkState.studentId,
+        state.talkState.effect || {}
+      );
+      return {
+        ...state,
+        talkState: {
+          ...state.talkState,
+          step: 'closing',
+          closing: closing
+        }
+      };
+    }
+
+    if (step === 'options') {
+      // 从选项阶段到结束（选项已被选择）
+      const closing = TalkData.getClosing(
+        state.talkState.studentId,
+        state.talkState.effect || {}
+      );
+      return {
+        ...state,
+        talkState: {
+          ...state.talkState,
+          step: 'closing',
+          closing: closing
+        }
+      };
+    }
+
+    return state;
+  },
+
+  // 选择路径选项
+  selectPathOption(state, optionIndex) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+    if (state.talkState.step !== 'options') return state;
+
+    const options = state.talkState._pathOptions;
+    if (!options || optionIndex < 0 || optionIndex >= options.length) return state;
+
+    const chosenOption = options[optionIndex];
+
+    // 合并选项的额外效果到已有 effect
+    let updatedEffect = { ...(state.talkState.effect || {}) };
+    if (chosenOption.effects) {
+      Object.keys(chosenOption.effects).forEach(key => {
+        updatedEffect[key] = (updatedEffect[key] || 0) + chosenOption.effects[key];
+      });
+    }
+
+    return {
+      ...state,
+      talkState: {
+        ...state.talkState,
+        _chosenOption: chosenOption,
+        effect: updatedEffect
+      }
+    };
+  },
+
+  // 选择谈心话题
+  selectTalkTopic(state, topicId) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+    if (state.talkState.step !== 'topics') return state;
+
+    const { studentId } = state.talkState;
+    const trust = state.trustMap[studentId] || 20;
+
+    // 如果是事件话题，传递事件名称用于对话定制
+    let eventTitle = null;
+    if (topicId.startsWith('event_')) {
+      const eventId = topicId.replace(/^event_/, '');
+      const allEvents = GameData.randomEvents || [];
+      const evt = allEvents.find(e => e.id === eventId);
+      eventTitle = evt ? evt.title : null;
+    }
+
+    // 获取发展路径和谈心历史
+    const devPath = (state.developmentPaths && state.developmentPaths[studentId]) || {
+      path: 'undecided', stage: 'exploring', pathTalkCount: 0, leaningPath: null
+    };
+    const talkHist = (state.talkHistory && state.talkHistory[studentId]) || null;
+
+    const result = TalkData.getResponse(studentId, topicId, trust, {
+      eventTitle,
+      developmentPath: devPath,
+      talkHistory: talkHist
+    });
+    if (!result) return state;
+
+    // 替换学科占位符
+    const subjectInfo = this.getPlayerSubjectInfo(state);
+    let playerLine = result.playerLine || '';
+    playerLine = playerLine.replace(/__SUBJECT__/g, subjectInfo.name);
+    const modifiedResult = { ...result, playerLine };
+
+    return {
+      ...state,
+      talkState: {
+        ...state.talkState,
+        step: 'response',
+        currentTopic: topicId,
+        response: modifiedResult,
+        effect: result.response.effect,
+        // 存储选项列表供后续路径选择使用
+        _pathOptions: result.options || null,
+        _chosenOption: null
+      }
+    };
+  },
+
+    // 结束谈心
+  endTalk(state) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+
+    const { studentId, effect } = state.talkState;
+    let newState = { ...state };
+
+    // 增加互动次数
+    const currentInteractions = newState.studentInteractions[studentId] || 0;
+    newState.studentInteractions = {
+      ...newState.studentInteractions,
+      [studentId]: currentInteractions + 1
+    };
+
+    // ===== 写入谈心历史 (v3) =====
+    const currentTopicId = state.talkState.currentTopic;
+    const currentAbsDay = newState.absoluteDay || newState.day;
+    if (!newState.talkHistory) newState.talkHistory = {};
+    if (!newState.talkHistory[studentId]) {
+      newState.talkHistory[studentId] = {
+        _meta: { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 }
+      };
+    }
+    // 兜底：旧存档的 talkHistory 条目可能缺少 _meta 字段
+    if (!newState.talkHistory[studentId]._meta) {
+      newState.talkHistory[studentId]._meta = { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 };
+    }
+    const thMeta = newState.talkHistory[studentId]._meta;
+    thMeta.totalTalks++;
+    thMeta.lastTalkDay = currentAbsDay;
+    thMeta.lastTalkTopicId = currentTopicId;
+
+    if (currentTopicId) {
+      if (!newState.talkHistory[studentId][currentTopicId]) {
+        newState.talkHistory[studentId][currentTopicId] = {
+          timesExplored: 0, lastExploredDay: null,
+          deepestResponseIndex: -1, evolvedTo: null, pathLinked: false
+        };
+      }
+      const topicRec = newState.talkHistory[studentId][currentTopicId];
+      topicRec.timesExplored++;
+      topicRec.lastExploredDay = currentAbsDay;
+      // 记录最深触达的回应索引
+      const respIdx = state.talkState.response ? (state.talkState.response._responseIndex || 0) : 0;
+      topicRec.deepestResponseIndex = Math.max(topicRec.deepestResponseIndex, respIdx);
+    }
+
+    // ===== 处理路径效果 (pathEffect) =====
+    const chosenOption = state.talkState._chosenOption;
+    if (chosenOption && chosenOption.pathEffect) {
+      if (!newState.developmentPaths) newState.developmentPaths = {};
+      if (!newState.developmentPaths[studentId]) {
+        newState.developmentPaths[studentId] = {
+          path: 'undecided', stage: 'exploring', pathTalkCount: 0,
+          leaningPath: null, decidedDay: null, exploredPaths: [], lastPathTalkDay: null
+        };
+      }
+      const pd = newState.developmentPaths[studentId];
+      pd.pathTalkCount++;
+      pd.lastPathTalkDay = currentAbsDay;
+      // 标记话题为路径关联
+      if (newState.talkHistory[studentId] && newState.talkHistory[studentId][currentTopicId]) {
+        newState.talkHistory[studentId][currentTopicId].pathLinked = true;
+      }
+      // 记录探索过的路径
+      if (!pd.exploredPaths.includes(chosenOption.pathEffect)) {
+        pd.exploredPaths.push(chosenOption.pathEffect);
+      }
+      // 更新倾向
+      if (pd.stage === 'exploring' && pd.pathTalkCount >= 3) {
+        pd.stage = 'leaning';
+        pd.leaningPath = chosenOption.pathEffect;
+      } else if (pd.stage === 'exploring') {
+        pd.leaningPath = chosenOption.pathEffect;
+      }
+      // commitPath: 确认路径
+      if (chosenOption.commitPath && pd.stage !== 'final') {
+        const oldPath = pd.path;
+        pd.path = chosenOption.pathEffect;
+        pd.stage = 'committed';
+        pd.decidedDay = currentAbsDay;
+        pd.leaningPath = chosenOption.pathEffect;
+        // 叙事日志
+        const student = newState.students.find(s => s.id === studentId);
+        const sname = student ? student.name : '学生';
+        const pathNames = {
+          gaokao: '普通高考', competition: '学科竞赛', sports_recommendation: '体育保送',
+          art_exam: '艺考/文科方向', study_abroad: '出国留学', vocational: '职业教育'
+        };
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('path_commit'),
+          type: 'system',
+          text: '【方向确定】' + sname + '决定走' + (pathNames[chosenOption.pathEffect] || chosenOption.pathEffect) + '的方向。'
+        }]);
+      }
+      // 更新 talkHistory._meta.pathTalkCount
+      if (newState.talkHistory[studentId]) {
+        if (!newState.talkHistory[studentId]._meta) {
+          newState.talkHistory[studentId]._meta = { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 };
+        }
+        newState.talkHistory[studentId]._meta.pathTalkCount = pd.pathTalkCount;
+      }
+    }
+
+    // 扣除资源
+    newState.mental = Math.max(0, newState.mental - 20);
+    newState.energy = Math.max(0, newState.energy - 5);
+
+    // 应用效果
+    if (effect) {
+      // 更新好感度
+      if (effect.trust) {
+        const currentTrust = newState.trustMap[studentId] || 20;
+        const maxTrust = getTrustMax(studentId);
+        newState.trustMap = {
+          ...newState.trustMap,
+          [studentId]: Math.max(0, Math.min(maxTrust, currentTrust + effect.trust))
+        };
+      }
+
+      // 更新学生心理状态
+      if (effect.mental) {
+        newState.students = newState.students.map(s => {
+          if (s.id !== studentId) return s;
+          return {
+            ...s,
+            stats: {
+              ...s.stats,
+              mental: Math.max(0, Math.min(100, s.stats.mental + effect.mental))
+            }
+          };
+        });
+      }
+
+      // 更新学生成绩
+      if (effect.grades) {
+        newState.students = newState.students.map(s => {
+          if (s.id !== studentId) return s;
+          return {
+            ...s,
+            stats: {
+              ...s.stats,
+              grades: Math.max(0, Math.min(100, s.stats.grades + effect.grades))
+            }
+          };
+        });
+        // 更新班级平均成绩（轻微）
+        newState.classGrades = Math.min(100, newState.classGrades + effect.grades * 0.05);
+      }
+
+    }
+
+    // ===== 谈心中断回落机制 =====
+    // 如果该学生正处于演讲回落期，谈心可以拉回状态
+    const comedowns = { ...(newState.speechComedowns || {}) };
+    if (comedowns[studentId] && !comedowns[studentId].resolved) {
+      const cd = comedowns[studentId];
+      // 恢复部分心理值（补偿回落扣减的一半）
+      const recovery = Math.ceil(cd.penalty / 2);
+      newState.students = newState.students.map(s => {
+        if (s.id !== studentId) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            mental: Math.min(100, s.stats.mental + recovery)
+          }
+        };
+      });
+      comedowns[studentId] = { ...cd, resolved: true };
+      newState.speechComedowns = comedowns;
+      const student = newState.students.find(s => s.id === studentId);
+      if (student) {
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('comedown_interrupt'),
+          type: 'system',
+          text: `【鸡血续命】你的谈心把${student.name}从回落期拉了回来。${student.gender === '女' ? '她' : '他'}的状态明显好了一些。`
+        }]);
+      }
+    }
+
+    // 洞察经验累积（每次谈心 +1 经验）
+    newState.insightExp = (newState.insightExp || 0) + 1;
+    if (newState.insightExp >= 45) {
+      newState.insightExp -= 45;
+      newState.insight = Math.min(10, newState.insight + 1);
+      newState.storyLog = _trimLog([...newState.storyLog, {
+        id: _uid('insight_up'),
+        type: 'system',
+        text: '【洞察能力提升】与学生的深入交流让你更善于察觉他们内心的波动。'
+      }]);
+    }
+
+    // 将谈心对话记录写入主对话记录
+    const student = newState.students.find(s => s.id === studentId);
+    const studentName = student ? student.name : '学生';
+    const talkLogEntries = [];
+
+    // 谈心开始标记
+    talkLogEntries.push({
+      id: _uid('talk_start'),
+      type: 'narrator',
+      text: `你找${studentName}谈了谈心……`
+    });
+
+    // 开场白（旁白 + 学生台词）
+    if (state.talkState.opening) {
+      if (state.talkState.opening.text) {
+        talkLogEntries.push({
+          id: _uid('talk_opening_narrator'),
+          type: 'narrator',
+          text: state.talkState.opening.text
+        });
+      }
+      if (state.talkState.opening.studentLine) {
+        talkLogEntries.push({
+          id: _uid('talk_opening_student'),
+          type: 'dialogue',
+          speaker: studentName,
+          speakerType: 'student',
+          text: state.talkState.opening.studentLine
+        });
+      }
+    }
+
+    // 对话主体（玩家台词 + 反应 + 学生回应）
+    if (state.talkState.response) {
+      if (state.talkState.response.playerLine) {
+        talkLogEntries.push({
+          id: _uid('talk_response_player'),
+          type: 'dialogue',
+          speaker: '你',
+          speakerType: 'self',
+          text: state.talkState.response.playerLine
+        });
+      }
+      if (state.talkState.response.response && state.talkState.response.response.reaction) {
+        talkLogEntries.push({
+          id: _uid('talk_response_reaction'),
+          type: 'narrator',
+          text: state.talkState.response.response.reaction
+        });
+      }
+      if (state.talkState.response.response && state.talkState.response.response.studentLine) {
+        talkLogEntries.push({
+          id: _uid('talk_response_student'),
+          type: 'dialogue',
+          speaker: studentName,
+          speakerType: 'student',
+          text: state.talkState.response.response.studentLine
+        });
+      }
+    }
+
+    // 结束语（旁白）
+    if (state.talkState.closing) {
+      talkLogEntries.push({
+        id: _uid('talk_closing'),
+        type: 'narrator',
+        text: state.talkState.closing
+      });
+    }
+
+    // 谈心总结
+    talkLogEntries.push({
+      id: _uid('talk_summary'),
+      type: 'narrator',
+      text: `这次谈心让你对${studentName}有了更深的了解。`
+    });
+
+    newState.storyLog = _trimLog([...newState.storyLog, ...talkLogEntries]);
+
+    // 随机触发事件（10%概率，比普通操作低）
+    if (Math.random() < 0.1 && newState.phase === 'talk') {
+      const event = _pickEvent(newState, _randomEventPool, 'talk_student');
+      if (event) {
+        newState.currentEvent = event;
+        newState.phase = 'event';
+        newState.talkState = null;
+        return newState;
+      }
+    }
+
+    // 检查特质转变 —— 只检查本次谈心的对象，不扫描全班
+    const traitResult = UnlockSystem.applyTraitTransformations(newState, [studentId]);
+    if (traitResult.transforms.length > 0) {
+      newState = traitResult.state;
+      // 洞察等级≥3才能察觉学生的特质变化
+      if ((newState.insight || 1) >= 3) {
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('trait'),
+          type: 'system',
+          text: `【学生成长】\n${traitResult.transforms.join('\n')}`
+        }]);
+      }
+    }
+
+    // 谈心结束，回到游戏
+    newState.phase = 'playing';
+
+    newState.talkState = null;
+    return newState;
+  },
+
+  // 取消谈心
+  cancelTalk(state) {
+    if (state.phase !== 'talk') return state;
+    return {
+      ...state,
+      phase: 'playing',
+      talkState: null
+    };
+  },
+
+  // ========== 联系家长流程 ==========
+  // 开始联系家长（打开学生选择列表）
+  startCallParent(state) {
+    if (state.phase !== 'playing') return state;
+    if (state.mental < 25 || state.energy < 5) return state;
+
+    return {
+      ...state,
+      phase: 'call_parent',
+      callParentState: {
+        step: 'select',
+        studentId: null
+      }
+    };
+  },
+
+  // 选择要联系家长的学生
+  selectCallParentStudent(state, studentId) {
+    if (state.phase !== 'call_parent' || !state.callParentState) return state;
+
+    const student = state.students.find(s => s.id === studentId);
+    if (!student) return state;
+
+    const trust = state.trustMap[studentId] || 20;
+    const grades = student.stats.grades;
+    const obedience = student.stats.obedience;
+
+    // 对话变体池，每种学生类型 3 套，随机抽取
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+    let dialogLines = [];
+    let effect = { managementExp: 2, trust: 0, mental: 0, grades: 0 };
+
+    if (grades >= 85) {
+      // 学霸家长 — 3 套变体
+      const variants = [
+        [
+          { speaker: '你', text: `您好，请问是${student.name}的家长吗？我是高三（7）班的班主任。` },
+          { speaker: '家长', text: '啊老师您好！是不是孩子在学校出什么事了？' },
+          { speaker: '你', text: `您别担心，不是坏事。${student.name}最近表现很好，学习成绩一直很稳定，我特意打电话来表扬一下。` },
+          { speaker: '家长', text: '哎呀谢谢老师！这孩子从小就不用我们操心，就是太要强了，我们也怕__TA__压力太大。' },
+          { speaker: '你', text: '您说得对，__TA__确实对自己要求很高。您平时也多和__TA__聊聊，别让__TA__绷得太紧了。' },
+          { speaker: '家长', text: '好的好的，谢谢老师关心！我们一定注意。' }
+        ],
+        [
+          { speaker: '你', text: `您好，是${student.name}的家长吧？我是班主任，想跟您聊聊孩子最近的情况。` },
+          { speaker: '家长', text: '老师好！是不是__TA__最近状态有什么变化？' },
+          { speaker: '你', text: `${student.name}成绩一直名列前茅，但我注意到__TA__有时候会给自己太大压力。想提醒您在家也多关注__TA__的情绪。` },
+          { speaker: '家长', text: '是的，__TA__经常学到很晚，我们说__TA__也不听。老师您说的话__TA__比较能听进去。' },
+          { speaker: '你', text: '那我找机会跟__TA__聊聊。优秀很重要，但健康快乐才是第一位的。' },
+          { speaker: '家长', text: '老师您说得太对了！有您这样的班主任，我们真的很放心。' }
+        ],
+        [
+          { speaker: '你', text: `${student.name}家长您好，我是班主任。今天打电话主要是反馈一下孩子近期的学习情况。` },
+          { speaker: '家长', text: '老师好，__TA__最近怎么样？有没有什么需要我们配合的？' },
+          { speaker: '你', text: `${student.name}在班上一直是标杆，成绩稳、态度认真。不过高三节奏紧，我怕__TA__把自己逼太紧，反而影响发挥。` },
+          { speaker: '家长', text: '嗯，__TA__最近确实话变少了，吃饭也不太积极。我们也不知道怎么帮__TA__。' },
+          { speaker: '你', text: '您不用太焦虑，周末带__TA__出去放松一下就好。学习上的事交给我，咱们各自守好自己的阵地。' },
+          { speaker: '家长', text: '好的老师，有您这番话我就踏实多了。' }
+        ]
+      ];
+      dialogLines = pick(variants);
+      effect = { managementExp: 2, trust: 3, mental: 2, grades: 1 };
+    } else if (grades <= 45) {
+      // 学渣家长 — 3 套变体
+      const variants = [
+        [
+          { speaker: '你', text: `您好，请问是${student.name}的家长吗？我是高三（7）班的班主任。` },
+          { speaker: '家长', text: '啊……老师您好，是不是这孩子又闯什么祸了？' },
+          { speaker: '你', text: `倒也不是闯祸，就是${student.name}最近的学习状态不太好，成绩下滑得比较厉害，我想和您沟通一下。` },
+          { speaker: '家长', text: '唉老师，实话说，这孩子我们也管不了。说__TA__两句就顶嘴，根本听不进去。' },
+          { speaker: '你', text: '您别急，高三压力大，孩子也需要时间适应。我们一起配合，慢慢引导，总会有进步的。' },
+          { speaker: '家长', text: '……好吧老师，麻烦您多费心了。我们在家也尽量说说__TA__。' }
+        ],
+        [
+          { speaker: '你', text: `${student.name}家长您好，我是班主任。想和您聊聊孩子最近的学习情况。` },
+          { speaker: '家长', text: '老师……是不是成绩又退步了？我们也头疼得很。' },
+          { speaker: '你', text: `成绩确实不太理想，但我更担心的是${student.name}的状态。__TA__最近上课经常走神，感觉心里有事。` },
+          { speaker: '家长', text: '最近家里确实有点事……可能影响了__TA__。老师，是我不够关注孩子。' },
+          { speaker: '你', text: '您不用自责，高三的孩子本来就敏感。我这边多关注__TA__，您在家尽量少给__TA__压力，多鼓励。' },
+          { speaker: '家长', text: '好，我记住了。谢谢老师，您辛苦了。' }
+        ],
+        [
+          { speaker: '你', text: `您好，我是${student.name}的班主任，方便聊几分钟吗？` },
+          { speaker: '家长', text: '老师好，您说。是不是这孩子在学校又偷懒了？' },
+          { speaker: '你', text: `也不能说偷懒，${student.name}其实不笨，就是还没找到适合自己的学习方法。我想和家长商量一下，怎么帮__TA__建立信心。` },
+          { speaker: '家长', text: '老师您说吧，需要我们做什么？我们文化不高，辅导不了__TA__。' },
+          { speaker: '你', text: '不需要您辅导功课，您能做的就是多关心__TA__的生活、少拿成绩说事。孩子心态好了，成绩自然会上来。' },
+          { speaker: '家长', text: '行，老师说得有道理。我们试试。' }
+        ]
+      ];
+      dialogLines = pick(variants);
+      effect = { managementExp: 3, trust: -2, mental: -1, grades: 1 };
+    } else if (obedience <= 40) {
+      // 调皮学生家长 — 3 套变体
+      const variants = [
+        [
+          { speaker: '你', text: `您好，请问是${student.name}的家长吗？我是高三（7）班的班主任。` },
+          { speaker: '家长', text: '老师好！是不是这孩子又违反纪律了？您直接说，我回家收拾__TA__！' },
+          { speaker: '你', text: `您先别激动。${student.name}其实很聪明，就是心思没完全放在学习上。我觉得如果引导得当，__TA__的潜力很大。` },
+          { speaker: '家长', text: '潜力？老师您别安慰我了，这孩子从小就让人头疼。' },
+          { speaker: '你', text: '不是安慰，是真心话。__TA__反应快、动手能力强，只是还没找到学习的动力。我们一起想办法。' },
+          { speaker: '家长', text: '……行，老师，您这么说我就放心了。我们一定配合。' }
+        ],
+        [
+          { speaker: '你', text: `${student.name}家长您好，我是班主任。有些情况想跟您交流一下。` },
+          { speaker: '家长', text: '老师您好！这孩子又给您添麻烦了吧？我早就跟__TA__说过，再不好好读书别回家了。' },
+          { speaker: '你', text: `其实${student.name}最近有一些闪光点——上周课堂讨论__TA__发言很有见地，同学们都很惊讶。我想和您商量怎么把这个劲头保持下去。` },
+          { speaker: '家长', text: '真的？那孩子从来没跟我说过。老师，您觉得__TA__真能学好吗？' },
+          { speaker: '你', text: '能的，关键是要让__TA__自己也相信。您在家试试少批评、多肯定，我在学校也帮__TA__找存在感。' },
+          { speaker: '家长', text: '好，我听您的。以前确实批评太多了。' }
+        ],
+        [
+          { speaker: '你', text: `您好，是${student.name}家长吗？我是新来的班主任，想跟您简单聊聊孩子。` },
+          { speaker: '家长', text: '老师好，这孩子是不是让您操心了？我接到电话就猜到不是什么好事。' },
+          { speaker: '你', text: `也不算坏事。${student.name}性格活泼，在班里人缘不错。就是上课有时候坐不住，我想了解一下__TA__在家的状态。` },
+          { speaker: '家长', text: '在家也一样，坐不住，一会儿摸摸这一会儿摸摸那。我和__TA__爸/妈都上班，没人管__TA__。' },
+          { speaker: '你', text: '那我理解了。建议你们每天哪怕抽十五分钟陪__TA__聊聊学校的事，__TA__会感受到被关注的。' },
+          { speaker: '家长', text: '行，老师，我们尽量安排。谢谢您这么上心。' }
+        ]
+      ];
+      dialogLines = pick(variants);
+      effect = { managementExp: 3, trust: 2, mental: 1, grades: 1 };
+    } else {
+      // 普通学生家长 — 3 套变体
+      const variants = [
+        [
+          { speaker: '你', text: `您好，请问是${student.name}的家长吗？我是高三（7）班的班主任。` },
+          { speaker: '家长', text: '老师您好！请问有什么事吗？' },
+          { speaker: '你', text: `没什么特别的事，就是想和您聊聊${student.name}最近的情况。__TA__整体表现还不错，就是还有一些可以提升的空间。` },
+          { speaker: '家长', text: '哎呀老师您太负责了！我们平时工作忙，也顾不上__TA__，全靠老师了。' },
+          { speaker: '你', text: '您客气了，这是我应该做的。您在家也多和孩子聊聊，高三这一年，心理状态很重要。' },
+          { speaker: '家长', text: '好的好的，谢谢您提醒！我们一定注意。' }
+        ],
+        [
+          { speaker: '你', text: `${student.name}家长您好，我是班主任。打扰您几分钟，想反馈一下孩子近况。` },
+          { speaker: '家长', text: '老师好！__TA__最近在学校怎么样？没出什么问题吧？' },
+          { speaker: '你', text: `没有大问题，${student.name}一直挺省心的。我就是想告诉您，__TA__最近在课堂上的参与度有所提高，值得鼓励。` },
+          { speaker: '家长', text: '是吗？那太好了！__TA__回家也不怎么说学校的事，我们也不太了解。' },
+          { speaker: '你', text: '高三的孩子不太愿意跟家长倾诉，很正常。您可以偶尔问问__TA__有没有什么烦心事，不用太刻意。' },
+          { speaker: '家长', text: '好，谢谢老师。有您这么细心，我们放心多了。' }
+        ],
+        [
+          { speaker: '你', text: `您好，请问是${student.name}家长吗？我是高三（7）班班主任。` },
+          { speaker: '家长', text: '老师好，有什么事您直说。' },
+          { speaker: '你', text: `${student.name}这个孩子性格比较稳，成绩中等偏上。今天打电话主要是想了解一下，__TA__在家里的作息和情绪怎么样？` },
+          { speaker: '家长', text: '还行吧，每天按时回家，就是话不多，问__TA__什么都不太说。' },
+          { speaker: '你', text: '高三阶段很多孩子都会这样，不一定是坏事。只要作息规律、情绪没有明显波动，就不用太担心。' },
+          { speaker: '家长', text: '好的，听您这么一说我就放心了。有事随时打电话。' }
+        ]
+      ];
+      dialogLines = pick(variants);
+      effect = { managementExp: 2, trust: 2, mental: 1, grades: 0 };
+    }
+
+    // 根据学生性别替换代词占位符
+    const ta = student.gender === '女' ? '她' : '他';
+    dialogLines = dialogLines.map(line => ({
+      ...line,
+      text: line.text.replace(/__TA__/g, ta)
+    }));
+
+    return {
+      ...state,
+      callParentState: {
+        step: 'call',
+        studentId,
+        dialogLines,
+        dialogIndex: 0,
+        effect
+      }
+    };
+  },
+
+  // 推进通话对话
+  advanceCallParent(state) {
+    if (state.phase !== 'call_parent' || !state.callParentState) return state;
+    if (state.callParentState.step !== 'call') return state;
+
+    const { dialogLines, dialogIndex } = state.callParentState;
+    if (dialogIndex < dialogLines.length - 1) {
+      return {
+        ...state,
+        callParentState: {
+          ...state.callParentState,
+          dialogIndex: dialogIndex + 1
+        }
+      };
+    }
+
+    // 对话结束，应用效果
+    return this.endCallParent(state);
+  },
+
+  // 结束联系家长
+  endCallParent(state) {
+    if (state.phase !== 'call_parent' || !state.callParentState) return state;
+
+    const { studentId, effect } = state.callParentState;
+    let newState = { ...state };
+
+    // 扣除资源
+    newState.mental = Math.max(0, newState.mental - 25);
+    newState.energy = Math.max(0, newState.energy - 5);
+
+    // 应用效果
+    if (effect.trust) {
+      const currentTrust = newState.trustMap[studentId] || 20;
+      const maxTrust = getTrustMax(studentId);
+      newState.trustMap = {
+        ...newState.trustMap,
+        [studentId]: Math.max(0, Math.min(maxTrust, currentTrust + effect.trust))
+      };
+    }
+    // 增加互动次数
+    const currentInteractions = newState.studentInteractions[studentId] || 0;
+    newState.studentInteractions = {
+      ...newState.studentInteractions,
+      [studentId]: currentInteractions + 1
+    };
+    if (effect.mental) {
+      newState.students = newState.students.map(s => {
+        if (s.id !== studentId) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            mental: Math.max(0, Math.min(100, s.stats.mental + effect.mental))
+          }
+        };
+      });
+    }
+    if (effect.grades) {
+      newState.students = newState.students.map(s => {
+        if (s.id !== studentId) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            grades: Math.max(0, Math.min(100, s.stats.grades + effect.grades))
+          }
+        };
+      });
+    }
+    // 管理经验累积（联系家长 +managementExp 经验）
+    if (effect.managementExp) {
+      newState.managementExp = (newState.managementExp || 0) + effect.managementExp;
+      while (newState.managementExp >= 45) {
+        newState.managementExp -= 45;
+        newState.management = Math.min(10, newState.management + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('management_up'),
+          type: 'system',
+          text: '【管理能力提升】与家长沟通的经验让你更懂得家校协作的艺术。'
+        }]);
+      }
+    }
+
+    // 将通话对话记录写入主对话记录
+    const student = newState.students.find(s => s.id === studentId);
+    const dialogLines = newState.callParentState.dialogLines || [];
+
+    // 通话开始标记
+    const callLogEntries = [{
+      id: _uid('call_start'),
+      type: 'narrator',
+      text: `📞 你拨通了${student.name}家长的电话……`
+    }];
+
+    // 逐条写入对话
+    dialogLines.forEach((line, idx) => {
+      const speakerType = line.speaker === '你' ? 'self' : 'parent';
+      callLogEntries.push({
+        id: _uid('call_dialog') + '_' + idx,
+        type: 'dialogue',
+        speaker: line.speaker === '你' ? '你' : `${student.name}家长`,
+        speakerType: speakerType,
+        text: line.text
+      });
+    });
+
+    // 通话结束标记
+    callLogEntries.push({
+      id: _uid('call_end'),
+      type: 'narrator',
+      text: `你挂了电话，在笔记本上记下了和${student.name}家长的沟通要点。\n\n家校沟通是个细活，急不得。`
+    });
+
+    newState.storyLog = _trimLog([...newState.storyLog, ...callLogEntries]);
+
+    newState.phase = 'playing';
+    newState.callParentState = null;
+    return newState;
+  },
+
+  // 取消联系家长
+  cancelCallParent(state) {
+    if (state.phase !== 'call_parent') return state;
+    return {
+      ...state,
+      phase: 'playing',
+      callParentState: null
+    };
+  },
+
+  // 观察班级
+  observeClass(state) {
+    if (state.phase !== 'playing') return state;
+    if (state.mental < 5) return state;
+
+    let newState = { ...state };
+
+    // 扣除资源
+    newState.mental = Math.max(0, newState.mental - 5);
+
+    // 调用解锁系统进行观察
+    newState = UnlockSystem.observeStudents(newState);
+
+    // 洞察经验累积（观察学生 +2 经验）
+    newState.insightExp = (newState.insightExp || 0) + 2;
+    if (newState.insightExp >= 45) {
+      newState.insightExp -= 45;
+      newState.insight = Math.min(10, newState.insight + 1);
+      newState.storyLog = _trimLog([...newState.storyLog, {
+        id: _uid('insight_up'),
+        type: 'system',
+        text: '【洞察能力提升】持续的观察让你更善于发现学生们的细微变化。'
+      }]);
+    }
+
+    // 添加到剧情日志
+    const results = newState.observeResults || [];
+    let logText = '你站在讲台旁，默默观察着教室里的学生们。\n\n';
+    if (results.length > 0) {
+      results.forEach(r => {
+        logText += `· 你注意到了${r.name}——${r.insight}\n`;
+      });
+    } else {
+      logText += '今天似乎没什么特别的发现。';
+    }
+
+    newState.storyLog = _trimLog([...newState.storyLog, {
+      id: _uid('observe'),
+      type: 'narrator',
+      text: logText
+    }]);
+
+    // 随机触发事件
+    if (Math.random() < 0.1) {
+      const event = _pickEvent(newState, _randomEventPool, 'observe');
+      if (event) {
+        newState.currentEvent = event;
+        newState.phase = 'event';
+        return newState;
+      }
+    }
+
+    // 观察结束，回到游戏
+    return newState;
+  },
+
+  // 处理事件选择
+  handleEventChoice(state, choiceIndex) {
+    if (!state.currentEvent) return state;
+
+    const choice = state.currentEvent.choices[choiceIndex];
+    if (!choice) return state;
+
+    // 支持概率分支：choice.resolve(state) 返回 { result, effect } 覆盖静态值
+    // 用于"陪他在教室找"这类结果不确定的选择
+    let resultText = choice.result;
+    let effect = choice.effect;
+    if (typeof choice.resolve === 'function') {
+      const resolved = choice.resolve(state) || {};
+      if (resolved.result) resultText = resolved.result;
+      if (resolved.effect) effect = { ...choice.effect, ...resolved.effect };
+    }
+
+    let newState = { ...state };
+
+    if (effect.management) {
+      newState.management = Math.min(10, newState.management + effect.management);
+    }
+    if (effect.cohesion) {
+      newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + effect.cohesion));
+    }
+    if (effect.studentMental) {
+      // 如果事件指定了涉及的学生，只影响这些学生；否则影响全班
+      const involvedIds = state.currentEvent.involvedStudents || [];
+      const applyToAll = involvedIds.length === 0;
+      const involvedSet = new Set(involvedIds);
+      newState.students = newState.students.map(s => {
+        if (!applyToAll && !involvedSet.has(s.id)) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            mental: Math.max(0, Math.min(100, s.stats.mental + effect.studentMental))
+          }
+        };
+      });
+    }
+    if (effect.classGrades) {
+      newState.classGrades = Math.min(100, Math.max(0, newState.classGrades + effect.classGrades));
+    }
+    // 处理对老师精神/体力的影响
+    if (effect.mental) {
+      newState.mental = Math.max(0, Math.min(100, newState.mental + effect.mental));
+    }
+    if (effect.energy) {
+      newState.energy = Math.max(0, Math.min(100, newState.energy + effect.energy));
+    }
+    // 处理对特定学生的信任度影响
+    if (effect.trust) {
+      const newTrustMap = { ...newState.trustMap };
+      Object.keys(effect.trust).forEach(sid => {
+        const id = parseInt(sid);
+        const delta = effect.trust[sid];
+        const maxTrust = getTrustMax(id);
+        newTrustMap[id] = Math.max(0, Math.min(maxTrust, (newTrustMap[id] || 0) + delta));
+      });
+      newState.trustMap = newTrustMap;
+    }
+    // 兼容 trustMap 字段（emergencyEvents 使用）
+    if (effect.trustMap) {
+      const newTrustMap = { ...newState.trustMap };
+      Object.keys(effect.trustMap).forEach(sid => {
+        const id = parseInt(sid);
+        const delta = effect.trustMap[sid];
+        const maxTrust = getTrustMax(id);
+        newTrustMap[id] = Math.max(0, Math.min(maxTrust, (newTrustMap[id] || 0) + delta));
+      });
+      newState.trustMap = newTrustMap;
+    }
+    // 处理 studentsApply：对全班学生应用心理/成绩/服从变化
+    if (effect.studentsApply) {
+      newState.students = newState.students.map(s => {
+        const newStats = { ...s.stats };
+        if (effect.studentsApply.mental) {
+          newStats.mental = Math.max(0, Math.min(100, newStats.mental + effect.studentsApply.mental));
+        }
+        if (effect.studentsApply.grades) {
+          newStats.grades = Math.max(0, Math.min(100, newStats.grades + effect.studentsApply.grades));
+        }
+        if (effect.studentsApply.obedience) {
+          newStats.obedience = Math.max(0, Math.min(100, newStats.obedience + effect.studentsApply.obedience));
+        }
+        return { ...s, stats: newStats };
+      });
+    }
+    // 经验值系统：事件效果中的经验走累积系统（45经验升1级），不再直接加属性等级
+    if (effect.teachingExp) {
+      newState.teachingExp = (newState.teachingExp || 0) + effect.teachingExp;
+      while (newState.teachingExp >= 45) {
+        newState.teachingExp -= 45;
+        newState.teaching = Math.min(10, newState.teaching + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('evt_teaching_up'),
+          type: 'system',
+          text: '【教学能力提升】这次事件的处理让你积累了宝贵的教学经验。'
+        }]);
+      }
+    }
+    if (effect.insightExp) {
+      newState.insightExp = (newState.insightExp || 0) + effect.insightExp;
+      while (newState.insightExp >= 45) {
+        newState.insightExp -= 45;
+        newState.insight = Math.min(10, newState.insight + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('evt_insight_up'),
+          type: 'system',
+          text: '【洞察能力提升】这次事件让你对学生们的内心有了更深的理解。'
+        }]);
+      }
+    }
+    if (effect.managementExp) {
+      newState.managementExp = (newState.managementExp || 0) + effect.managementExp;
+      while (newState.managementExp >= 45) {
+        newState.managementExp -= 45;
+        newState.management = Math.min(10, newState.management + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('evt_management_up'),
+          type: 'system',
+          text: '【管理能力提升】这次事件的处理让你的班级管理经验更加丰富。'
+        }]);
+      }
+    }
+    if (effect.insightGain) {
+      // 将 insightGain 转换为洞察经验（乘以5让事件奖励有感知，但不直接加等级）
+      const expAmount = effect.insightGain * 5;
+      newState.insightExp = (newState.insightExp || 0) + expAmount;
+      while (newState.insightExp >= 45) {
+        newState.insightExp -= 45;
+        newState.insight = Math.min(10, newState.insight + 1);
+        newState.storyLog = _trimLog([...newState.storyLog, {
+          id: _uid('evt_insight_up'),
+          type: 'system',
+          text: '【洞察能力提升】这次事件让你对学生们的内心有了更深的理解。'
+        }]);
+      }
+    }
+
+    // 约定系统：创建约定 / 延续约定 / 终止约定
+    if (effect.createPact) {
+      const newPact = createPact(newState, effect.createPact);
+      newState.activePacts = [...(newState.activePacts || []), newPact];
+    }
+    if (effect.continuePact || effect.endPact) {
+      newState.activePacts = applyPactChoiceEffect(newState, effect);
+      newState.reviewingPactId = null;
+    }
+
+    // 链式事件：创建/延续/结束
+    if (effect.setChain) {
+      const newChain = createChainState(newState, effect.setChain);
+      newState.chainStates = [...(newState.chainStates || []), newChain];
+    }
+    if (effect.continueChain || effect.endChain) {
+      newState.chainStates = applyChainChoice(newState, effect);
+    }
+
+    // 记录事件及其发生日期（使用 absoluteDay 避免跨月计算错误）
+    newState.eventHistory = [...newState.eventHistory, state.currentEvent.id];
+    newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+
+    // 事件中涉及的学生增加互动次数，同步解锁信息
+    if (state.currentEvent.involvedStudents && state.currentEvent.involvedStudents.length > 0) {
+      const newInteractions = { ...newState.studentInteractions };
+      state.currentEvent.involvedStudents.forEach(sid => {
+        newInteractions[sid] = (newInteractions[sid] || 0) + 1;
+      });
+      newState.studentInteractions = newInteractions;
+    }
+
+    // 添加完整事件过程到剧情日志（描述 → 选择 → 结果）
+    const eventLogEntries = [
+      {
+        id: _uid('event_scene') + '_0',
+        type: 'narrator',
+        text: `【${state.currentEvent.title}】\n\n${state.currentEvent.description}`
+      },
+      {
+        id: _uid('event_scene') + '_1',
+        type: 'dialogue',
+        speaker: '你',
+        speakerType: 'self',
+        text: choice.text
+      },
+      {
+        id: _uid('event_scene') + '_2',
+        type: 'narrator',
+        text: resultText
+      }
+    ];
+    newState.storyLog = _trimLog([...newState.storyLog, ...eventLogEntries]);
+
+    // 事件结束后检查特质转变 —— 只检查受影响的学生
+    // 如果事件指定了 involvedStudents，只检查这些学生；否则（involvedStudents 为空）检查全班
+    const affectedIds = (state.currentEvent.involvedStudents && state.currentEvent.involvedStudents.length > 0)
+      ? state.currentEvent.involvedStudents
+      : null;
+    if (affectedIds === null || affectedIds.length > 0) {
+      const traitResult = UnlockSystem.applyTraitTransformations(newState, affectedIds);
+      if (traitResult.transforms.length > 0) {
+        newState = traitResult.state;
+        // 洞察等级≥3才能察觉学生的特质变化
+        if ((newState.insight || 1) >= 3) {
+          newState.storyLog = _trimLog([...newState.storyLog, {
+            id: _uid('trait'),
+            type: 'system',
+            text: `【学生成长】\n${traitResult.transforms.join('\n')}`
+          }]);
+        }
+      }
+    }
+
+    newState.currentEvent = null;
+    // 周叙事延后：事件结束后检查是否有等待触发的考试
+    if (newState.weekPendingExam) {
+      newState.weekPendingExam = false;
+      newState.phase = 'exam';
+    } else {
+      newState.phase = 'playing';
+    }
+
+    return newState;
+  },
+
+  // ========== 班会主题选择流程 ==========
+  // 班会主题选项
+  classMeetingThemes: [
+    {
+      key: 'exam_mindset',
+      name: '考后心态调整',
+      text: '你没有讲大道理，而是和大家聊起了最近的考试——有人欢喜有人愁，但一次考试说明不了什么，关键是找到问题、调整状态。',
+      effect: '几个考得不如意的同学抬起头，眼眶微红，但眼神里多了些坚定。'
+    },
+    {
+      key: 'class_building',
+      name: '班级建设',
+      text: '你让大家自由发言，说说对班级的建议和期望。一开始没人敢说话，后来渐渐活跃起来。',
+      effect: '有人提议搞学习小组，有人建议多组织集体活动，气氛很热烈。'
+    },
+    {
+      key: 'discipline',
+      name: '纪律整顿',
+      text: '你严肃地谈到了最近班级里出现的一些问题：上课迟到、自习说话、作业不交。',
+      effect: '被点到的几个学生低着头，其他人也坐得笔直。'
+    },
+    {
+      key: 'gratitude',
+      name: '感恩与成长',
+      text: '你让每个人写下三个感激的人或事，然后轮流分享。教室里起初安静得只剩笔尖声，后来有人开始笑着说。',
+      effect: '有人在纸条上写了"谢谢同桌每天帮我带水"，有人写了"谢谢老师没有放弃我"。你读完这些纸条，眼眶也有些发热。'
+    },
+    // ===== 激励演讲主题（触发差异化 Buff 系统）=====
+    {
+      key: 'speech_charge',
+      name: '激励演讲：拼搏冲刺',
+      text: '你站在讲台上，声音铿锵有力：「同学们，高考就是一场战役！往年有多少学长学姐从年级两百名冲进前五十，有多少人咬牙坚持最后三个月逆袭成功。现在不拼，更待何时？」',
+      effect: '__SPEECH__',
+      isSpeech: true
+    },
+    {
+      key: 'speech_own_path',
+      name: '激励演讲：每个人都有自己的路',
+      text: '你没有站在讲台上，而是坐在课桌边，和大家聊了起来：「你们有没有发现，我们总在和别人比。比成绩、比排名、比谁更努力。但其实，每个人的时区不一样。有人大器晚成，有人少年得志，关键是找到自己的节奏。」',
+      effect: '__SPEECH__',
+      isSpeech: true
+    },
+    {
+      key: 'speech_no_limits',
+      name: '激励演讲：别给自己设限',
+      text: '你在黑板上写下一个大大的"限"字，然后划掉它：「你们有没有对自己说过"我就这样了"、"我不行"、"我天生就不是学习的料"？今天我想告诉你们——永远不要给自己设限。你比你以为的要强大得多。」',
+      effect: '__SPEECH__',
+      isSpeech: true
+    }
+  ],
+
+  // 激励演讲差异化效果配置
+  // tier: A=能被点燃, B=部分触动, C=基本无效
+  // duration: buff 持续天数（仅 A/B 档）; mentalDelta: 心理值即时变化
+  // gradeBoostPerDay: 每天成绩提升（仅 A/B 档活跃期间）
+  // comedownPenalty: buff 到期后回落期心理值扣减（仅 A 档）
+  // reaction: 叙事反馈文本
+  speechEffects: {
+    speech_charge: {
+      1: { tier: 'C', mentalDelta: 0, reaction: '林墨白面无表情地听着，内心 OS：道理我都懂。' },
+      2: { tier: 'B', duration: 3, mentalDelta: 0, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '陈浩然的眼睛亮了一下——"拼搏""不认输"这些词让他想起了球场上的自己。' },
+      3: { tier: 'C', mentalDelta: -2, reaction: '苏晚晴表面微笑点头，但你注意到她的肩膀又绷紧了一点。再喊"加油"等于给她肩上再加一块砖。' },
+      4: { tier: 'C', mentalDelta: 0, reaction: '周子轩小声嘀咕了一句什么，然后趴着睡了。' },
+      5: { tier: 'B', duration: 3, mentalDelta: 3, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '沈知夏的眼眶有些红，但你分不清是被感动还是在想自己的矛盾。' },
+      6: { tier: 'A', duration: 5, mentalDelta: 5, gradeBoostPerDay: 2, comedownPenalty: 3, reaction: '赵一鸣听得格外认真，像是抓住了救命稻草——"努力的人不会被辜负"，他太需要这句话了。' },
+      7: { tier: 'C', mentalDelta: 0, reaction: '黄诗琪偷偷照了照镜子，这故事好像在讲别人的世界。' },
+      8: { tier: 'A', duration: 5, mentalDelta: 0, gradeBoostPerDay: 2, comedownPenalty: 5, reaction: '王博文的眼睛里似乎多了些光——他一直缺的，也许就是这样一句"你可以的"。' },
+      9: { tier: 'C', mentalDelta: -2, reaction: '刘诗雨激动到哭了，但你感觉她的情绪消耗大于补充——与其说是被激励，不如说是被刺激。' },
+      10: { tier: 'C', mentalDelta: 0, reaction: '张昊天坐在那里一动不动，眼神越来越冷。家庭暴力让他对一切权威发言天然抵触。' },
+      11: { tier: 'C', mentalDelta: 0, reaction: '何梦瑶面无表情地看着窗外，经历让她对一切表面热情保持距离。' },
+      12: { tier: 'A', duration: 4, mentalDelta: 0, gradeBoostPerDay: 2, comedownPenalty: 2, reaction: '孙浩宇难得没开玩笑，认真听了一会儿。也许"拼搏"这个词真的戳中了他心里那个想要认真起来的自己。' }
+    },
+    speech_own_path: {
+      1: { tier: 'C', mentalDelta: 0, reaction: '林墨白依然沉默。她从来没觉得自己需要找什么路——她的路一直很清楚，只是标准太高。' },
+      2: { tier: 'C', mentalDelta: 0, reaction: '陈浩然打了个哈欠，这种心灵鸡汤和他的球场世界没什么关系。' },
+      3: { tier: 'C', mentalDelta: 0, reaction: '苏晚晴微微点头，但你知道"自己的路"这种话对一个把所有责任都扛在肩上的人来说，太奢侈了。' },
+      4: { tier: 'C', mentalDelta: 0, reaction: '周子轩嘴角上扬，小声说了一句"又来画饼了"。' },
+      5: { tier: 'B', duration: 3, mentalDelta: 3, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '沈知夏听得很入神——"自己的路"这几个字让她想到了自己的文学梦，眼眶微红。' },
+      6: { tier: 'A', duration: 5, mentalDelta: 3, gradeBoostPerDay: 2, comedownPenalty: 3, reaction: '赵一鸣若有所思。也许"自己的节奏"这句话比"拼命冲刺"更适合他。' },
+      7: { tier: 'C', mentalDelta: 0, reaction: '黄诗琪翻了翻手机，出国的事已经安排好了，"自己的路"对她来说是个伪命题。' },
+      8: { tier: 'A', duration: 5, mentalDelta: 2, gradeBoostPerDay: 2, comedownPenalty: 5, reaction: '王博文听得很认真。他第一次觉得"没有目标"也许不是什么丢人的事。' },
+      9: { tier: 'B', duration: 2, mentalDelta: 2, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '刘诗雨的眼泪又落了下来，但这次不是因为压力——"不必和别人比"让她如释重负。' },
+      10: { tier: 'C', mentalDelta: 0, reaction: '张昊天觉得这种论调太软弱了。在他看来，不拼就是认输。' },
+      11: { tier: 'C', mentalDelta: 0, reaction: '何梦瑶依旧面无表情。深层创伤不是口号能治愈的。' },
+      12: { tier: 'C', mentalDelta: 0, reaction: '孙浩宇挠了挠头——他的问题不是找不到路，是静不下来。' }
+    },
+    speech_no_limits: {
+      1: { tier: 'C', mentalDelta: 0, reaction: '林墨白微微皱眉——她从来没给自己设限，恰恰相反，她给自己定的标准太高了。' },
+      2: { tier: 'C', mentalDelta: 0, reaction: '陈浩然无所谓地耸了耸肩，他从没觉得自己有什么"限"——只是对学习提不起劲而已。' },
+      3: { tier: 'C', mentalDelta: -1, reaction: '苏晚晴苦笑了一下。她的"限"不是自己设的，是别人替她设的。' },
+      4: { tier: 'C', mentalDelta: 0, reaction: '周子轩趴着没抬头，在他看来这种话和朋友圈里的鸡汤文没什么区别。' },
+      5: { tier: 'B', duration: 3, mentalDelta: 2, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '沈知夏想了想自己的理科成绩，叹了口气，但也有了一丝"也许我可以试试"的念头。' },
+      6: { tier: 'B', duration: 3, mentalDelta: 3, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '赵一鸣抬起头来。"别给自己设限"——他一直觉得自己不行，也许该换个想法？' },
+      7: { tier: 'C', mentalDelta: 0, reaction: '黄诗琪和同桌传起了纸条，这种话题对她来说太遥远了。' },
+      8: { tier: 'A', duration: 5, mentalDelta: 2, gradeBoostPerDay: 2, comedownPenalty: 5, reaction: '王博文第一次觉得，自己也许不只是个"透明人"。他的眼中多了一种从未有过的光芒。' },
+      9: { tier: 'B', duration: 2, mentalDelta: 1, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '刘诗雨咬着嘴唇，"不设限"对她来说有点难——但至少，她试着相信了一秒钟。' },
+      10: { tier: 'C', mentalDelta: 0, reaction: '张昊天冷笑了一声。在他的世界里，"限"是别人用拳头画的。' },
+      11: { tier: 'C', mentalDelta: 0, reaction: '何梦瑶低着头，手指无意识地摩挲着笔帽。' },
+      12: { tier: 'A', duration: 4, mentalDelta: 0, gradeBoostPerDay: 2, comedownPenalty: 2, reaction: '孙浩宇难得地安静了一整节课。也许"别给自己设限"正好戳中了他——他知道自己聪明，只是一直没用在对的地方。' }
+    }
+  },
+
+  // 开始班会（进入主题选择）
+  startClassMeeting(state) {
+    if (state.phase !== 'playing') return state;
+    if (state.mental < 10 || state.energy < 10) return state;
+    return {
+      ...state,
+      phase: 'class_meeting',
+      classMeetingTheme: null
+    };
+  },
+
+  // 选择班会主题 → 生成叙事并写入日志
+  handleClassMeetingTheme(state, themeKey) {
+    const theme = this.classMeetingThemes.find(t => t.key === themeKey);
+    if (!theme) return state;
+
+    let newState = { ...state };
+
+    // 扣除资源（mental: 10, energy: 10）
+    newState.mental = Math.max(0, newState.mental - 10);
+    newState.energy = Math.max(0, newState.energy - 10);
+
+    const meetingLogs = [];
+
+    if (theme.isSpeech) {
+      // ===== 激励演讲：差异化 Buff 系统 =====
+      const effects = this.speechEffects[themeKey];
+      if (!effects) {
+        // 无配置则按普通班会处理
+        newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + 5));
+        newState.students = newState.students.map(s => ({
+          ...s, stats: { ...s.stats, mental: Math.max(0, Math.min(100, s.stats.mental + 3)) }
+        }));
+      } else {
+        // 演讲次数衰减：第2次效果减半，第3次起无效
+        const speechCount = newState.speechCountThisSemester || 0;
+        const isDecayed = speechCount >= 2; // 第3次及以后无效
+        const isHalfEffect = speechCount === 1; // 第2次效果减半
+
+        // 凝聚力照加
+        newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + 5));
+
+        // 初始化 buff 和 comedown 追踪
+        const buffs = { ...(newState.speechBuffs || {}) };
+        const curDay = newState.absoluteDay || newState.day;
+
+        const reactions = [];
+
+        newState.students = newState.students.map(s => {
+          const eff = effects[s.id];
+          if (!eff) return s;
+
+          // 应用即时心理值变化
+          let mentalDelta = eff.mentalDelta || 0;
+          if (isHalfEffect) mentalDelta = Math.round(mentalDelta / 2);
+          if (isDecayed) mentalDelta = 0; // 无效时不产生心理变化
+
+          const newMental = Math.max(0, Math.min(100, s.stats.mental + mentalDelta));
+
+          // 给 A/B 档学生添加 buff（如果演讲未衰减且该学生有 duration）
+          if (!isDecayed && eff.tier !== 'C' && eff.duration) {
+            let duration = eff.duration;
+            if (isHalfEffect) duration = Math.max(1, Math.ceil(duration / 2));
+            const gradeBoost = isHalfEffect ? Math.ceil((eff.gradeBoostPerDay || 0) / 2) : (eff.gradeBoostPerDay || 0);
+            const penalty = eff.comedownPenalty || 0;
+
+            buffs[s.id] = {
+              themeKey: themeKey,
+              startDay: curDay,
+              duration: duration,
+              tier: eff.tier,
+              gradeBoostPerDay: gradeBoost,
+              comedownPenalty: penalty
+            };
+          }
+
+          // 收集叙事反应
+          if (eff.reaction) reactions.push(eff.reaction);
+
+          return {
+            ...s,
+            stats: { ...s.stats, mental: newMental }
+          };
+        });
+
+        newState.speechBuffs = buffs;
+        newState.speechCountThisSemester = (newState.speechCountThisSemester || 0) + 1;
+        newState.lastSpeechAbsoluteDay = curDay;
+
+        // 苏晚晴特殊联动：演讲后主动来找班主任说"我会更努力的"
+        if (themeKey === 'speech_charge') {
+          const suEffect = effects[3]; // 苏晚晴 id=3
+          if (suEffect) {
+            reactions.push('');
+            reactions.push('下课后，苏晚晴主动来到你办公室，微笑着说："老师您说得对，我会更努力的。"但你注意到，她眼底的黑眼圈又重了一点。');
+            // 2天后触发"过度疲劳"debuff
+            const comedowns = { ...(newState.speechComedowns || {}) };
+            comedowns[3] = { penalty: 3, startDay: curDay + 2, isFatigue: true };
+            newState.speechComedowns = comedowns;
+          }
+        }
+
+        // 衰减提示
+        let decayNote = '';
+        if (isDecayed) {
+          decayNote = '\n\n你注意到学生们对演讲的反应明显冷淡了——鸡汤喝多了，也就免疫了。';
+        } else if (isHalfEffect) {
+          decayNote = '\n\n和上次相比，学生们的反应没那么强烈了。同样的话讲第二遍，效果自然打折。';
+        }
+
+        // 写入班会日志
+        meetingLogs.push({
+          id: _uid('meeting_start'),
+          type: 'narrator',
+          text: `班会课开始了。你关上教室门，转过身面对全班。\n\n「今天的班会主题是——${theme.name}。」`
+        });
+        meetingLogs.push({
+          id: _uid('meeting_content'),
+          type: 'narrator',
+          text: theme.text
+        });
+
+        // 每个学生的即时反应（不直接告诉玩家 buff 持续几天）
+        const reactionText = reactions.join('\n');
+        meetingLogs.push({
+          id: _uid('meeting_reactions'),
+          type: 'narrator',
+          text: `你环顾教室，看到了每个人的反应：\n\n${reactionText}${decayNote}\n\n下课铃响的时候，教室里安静了几秒。`
+        });
+      }
+    } else {
+      // ===== 普通班会：平铺效果 =====
+      newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + 5));
+      newState.students = newState.students.map(s => ({
+        ...s,
+        stats: {
+          ...s.stats,
+          mental: Math.max(0, Math.min(100, s.stats.mental + 3))
+        }
+      }));
+
+      meetingLogs.push({
+        id: _uid('meeting_start'),
+        type: 'narrator',
+        text: `班会课开始了。你关上教室门，转过身面对全班。\n\n「今天的班会主题是——${theme.name}。」`
+      });
+      meetingLogs.push({
+        id: _uid('meeting_content'),
+        type: 'narrator',
+        text: theme.text
+      });
+      meetingLogs.push({
+        id: _uid('meeting_end'),
+        type: 'narrator',
+        text: `${theme.effect}\n\n下课铃响的时候，你感觉和学生们之间的距离好像又近了一点。`
+      });
+    }
+
+    newState.storyLog = _trimLog([...newState.storyLog, ...meetingLogs]);
+
+    // 随机触发事件（20%概率）
+    if (Math.random() < 0.2 && newState.phase !== 'ending') {
+      const event = _pickEvent(newState, _randomEventPool, 'class_meeting');
+      if (event) {
+        newState.currentEvent = event;
+        newState.phase = 'event';
+        return newState;
+      }
+    }
+
+    newState.phase = 'playing';
+    newState.classMeetingTheme = null;
+    return newState;
+  },
+
+  // 设置玩家姓名
+  setPlayerName(state, name) {
+    const trimmed = (name || '').trim();
+    const finalName = trimmed || '叶无忧';
+    return { ...state, playerName: finalName };
+  },
+
+  // 设置玩家任教学科
+  setPlayerSubject(state, subjectId) {
+    if (!GameData.subjects[subjectId]) {
+      subjectId = 'chinese';
+    }
+    return { ...state, playerSubject: subjectId };
+  },
+
+  // 处理开场剧情选择
+  handleOpeningChoice(state, choiceIndex) {
+    const currentScene = GameData.openingScene[state.openingIndex];
+    if (!currentScene || currentScene.type !== 'choice') return state;
+
+    const choice = currentScene.options[choiceIndex];
+    if (!choice) return state;
+
+    let newState = { ...state };
+    const effect = choice.effect;
+
+    if (effect.teaching) newState.teaching = Math.min(10, newState.teaching + effect.teaching);
+    if (effect.insight) newState.insight = Math.min(10, newState.insight + effect.insight);
+    if (effect.management) newState.management = Math.min(10, newState.management + effect.management);
+    if (effect.cohesion) newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + effect.cohesion));
+
+    // 添加选择到日志
+    newState.storyLog = _trimLog([...newState.storyLog, {
+      id: `choice_${state.openingIndex}`,
+      type: 'dialogue',
+      speaker: '你',
+      speakerType: 'self',
+      text: choice.text.replace(/[「」]/g, '')
+    }]);
+
+    // 根据选择跳转到对应的差异化剧情
+    const sceneId = currentScene.id;
+    let targetIndex = state.openingIndex + 1; // 默认下一条
+
+    if (sceneId === 'intro_12_choice') {
+      // 李主任回应：三个选项对应三种不同的回应
+      const responseIds = ['intro_13_confident', 'intro_13_inquire', 'intro_13_students'];
+      const targetId = responseIds[choiceIndex] || responseIds[0];
+      const found = GameData.openingScene.findIndex(s => s.id === targetId);
+      if (found >= 0) targetIndex = found;
+    } else if (sceneId === 'intro_24_choice') {
+      // 进教室方式：三种不同的反应
+      const responseIds = ['intro_25_smile', 'intro_25_serious', 'intro_25_knock'];
+      const targetId = responseIds[choiceIndex] || responseIds[0];
+      const found = GameData.openingScene.findIndex(s => s.id === targetId);
+      if (found >= 0) targetIndex = found;
+    } else if (sceneId === 'intro_37_choice') {
+      // 第一次见面做什么：三种不同的结果
+      const responseIds = ['intro_38_callroll', 'intro_38_rules', 'intro_38_introduce'];
+      const targetId = responseIds[choiceIndex] || responseIds[0];
+      const found = GameData.openingScene.findIndex(s => s.id === targetId);
+      if (found >= 0) targetIndex = found;
+    }
+
+    newState.openingIndex = targetIndex;
+    newState.currentChoices = null;
+
+    return newState;
+  },
+
+  // 推进开场剧情
+  advanceOpening(state) {
+    const scenes = GameData.openingScene;
+
+    if (state.openingIndex >= scenes.length) {
+      // 开场结束，根据洞察等级和互动情况初始化学生解锁状态
+      let newState = { ...state, phase: 'playing' };
+      newState = this.initializeStudentKnowledge(newState);
+      return newState;
+    }
+
+    const currentScene = scenes[state.openingIndex];
+    let newState = { ...state };
+
+    if (currentScene.type === 'choice' || currentScene.type === 'name_input' || currentScene.type === 'subject_choice') {
+      newState.currentChoices = currentScene;
+    } else {
+      // 替换文本中的占位符
+      let sceneText = currentScene.text || '';
+      const surname = (newState.playerName || '叶').charAt(0);
+      const subjectInfo = this.getPlayerSubjectInfo(newState);
+      sceneText = sceneText.replace(/__PLAYER_SURNAME__/g, surname);
+      sceneText = sceneText.replace(/__SUBJECT__/g, subjectInfo.name);
+      const sceneToLog = { ...currentScene, text: sceneText };
+      // 添加到剧情日志
+      newState.storyLog = _trimLog([...newState.storyLog, sceneToLog]);
+      // 分支汇合：如果当前是分支场景（id 含 _ 后缀如 _confident/_smile/_callroll），
+      // 播放后跳过同组其他分支，直接到汇合点
+      let nextIdx = state.openingIndex + 1;
+      const m = currentScene.id.match(/^(intro_\d+)_(\w+)$/);
+      if (m) {
+        const groupPrefix = m[1]; // 如 intro_13 / intro_25 / intro_38
+        // 向后跳过所有同前缀的分支，到第一个非该前缀的场景
+        while (nextIdx < scenes.length && scenes[nextIdx].id && scenes[nextIdx].id.indexOf(groupPrefix + '_') === 0) {
+          nextIdx++;
+        }
+      }
+      newState.openingIndex = nextIdx;
+    }
+
+    return newState;
+  },
+
+  // 开场结束时初始化学生认知（根据开场中的接触，部分学生有初始印象）
+  initializeStudentKnowledge(state) {
+    const newState = { ...state };
+    const newInteractions = { ...state.studentInteractions };
+
+    // 开场中提到的几个学生（林墨白、陈浩然、苏晚晴）获得1次互动（解锁模糊印象）
+    // 对应 intro_33, intro_34, intro_35 中描述的学生
+    const mentionedStudents = [1, 2, 3]; // 林墨白、陈浩然、苏晚晴
+    mentionedStudents.forEach(id => {
+      newInteractions[id] = Math.max(newInteractions[id] || 0, 1);
+    });
+
+    // 如果玩家选择了"让大家做自我介绍"，则所有学生+1互动
+    // 这个需要从选择历史判断，简化处理：如果洞察等级高（选择了了解学生的选项），多解锁几个
+    if (state.insight >= 2) {
+      // 洞察等级高的话，开场时能观察到更多学生
+      [5, 6, 10, 12].forEach(id => {
+        newInteractions[id] = Math.max(newInteractions[id] || 0, 1);
+      });
+    }
+
+    newState.studentInteractions = newInteractions;
+    return newState;
+  },
+
+  // 考试日程表（按学年天数排列，开学为第1天）
+  // 高三学年约300天，安排7次考试：
+  examSchedule: [
+    { day: 28, name: '第一次月考', type: 'monthly' },     // 第4周
+    { day: 63, name: '期中考试', type: 'midterm' },        // 第9周
+    { day: 98, name: '第二次月考', type: 'monthly' },      // 第14周
+    { day: 133, name: '期末考试', type: 'final' },         // 第19周
+    { day: 182, name: '一模', type: 'mock' },              // 第26周（下学期初）
+    { day: 217, name: '二模', type: 'mock' },              // 第31周
+    { day: 252, name: '三模', type: 'mock' },              // 第36周
+    { day: 280, name: '高考', type: 'gaokao' }             // 第40周
+  ],
+
+  // 获取某天是否有考试安排（absoluteDay: 从开学起的绝对天数）
+  getExamScheduleForDay(absoluteDay) {
+    return this.examSchedule.find(e => e.day === absoluteDay) || null;
+  },
+
+  // 考试名称列表
+  getExamName(examCount) {
+    if (examCount >= 1 && examCount <= this.examSchedule.length) {
+      return this.examSchedule[examCount - 1].name;
+    }
+    return `第${examCount}次考试`;
+  },
+
+  // 获取学生近期触发的事件（用于谈心选项差异化，仅返回最近 7 天内的事件）
+  getStudentRecentEvents(state, studentId) {
+    const events = [];
+    const allEvents = GameData.randomEvents || [];
+    const eventDays = state.eventHistoryDays || [];
+    // 使用 absoluteDay 避免跨月计算错误（旧存档可能用 day，做兼容处理）
+    const currentAbsDay = state.absoluteDay || state.day || 0;
+    // 从历史事件中倒序找涉及该学生的近期事件，最多返回 2 个
+    for (let i = state.eventHistory.length - 1; i >= 0 && events.length < 2; i--) {
+      const eid = state.eventHistory[i];
+      const evtDay = eventDays[i];
+      // 只保留最近 7 天内的事件，旧事件不再作为谈话题
+      if (evtDay !== undefined && (currentAbsDay - evtDay) > 7) continue;
+      const evt = allEvents.find(e => e.id === eid);
+      if (evt && evt.involvedStudents && evt.involvedStudents.includes(studentId)) {
+        events.push(evt);
+      }
+    }
+    return events;
+  },
+
+  // 月考计算（各科分数制）
+  calculateExamResults(state) {
+    const examCount = state.examCount || 1;
+    const examName = this.getExamName(examCount);
+    // 各科满分
+    const fullScores = { chinese: 150, math: 150, english: 150, physics: 100, chemistry: 100, biology: 100 };
+    // 每个学生的学科偏科系数（基于人设定制，按 student.id 索引）
+    // 值含义：相对于自身 baseGrade 的偏移比例（如 +0.18 = 该科比自身平均高 18%）
+    const SUBJECT_BIAS_BY_ID = {
+      1:  { chinese: -0.10, math: 0.05,  english: 0.03,  physics: 0.02,  chemistry: 0.00, biology: -0.02 }, // 林墨白：逻辑强、语文作文扣分
+      2:  { chinese: -0.08, math: -0.15, english: -0.12, physics: -0.05, chemistry: -0.03, biology: 0.18 }, // 陈浩然：体育生，生物有兴趣
+      3:  { chinese: 0.06,  math: -0.02, english: 0.06,  physics: -0.12, chemistry: 0.02, biology: 0.02 }, // 苏晚晴：文科思维，物理弱
+      4:  { chinese: -0.10, math: 0.18,  english: -0.12, physics: 0.15,  chemistry: 0.05, biology: -0.05 }, // 周子轩：聪明但懒，理科好文科差
+      5:  { chinese: 0.22,  math: -0.18, english: 0.18,  physics: -0.15, chemistry: -0.05, biology: -0.03 }, // 沈知夏：文艺偏科严重
+      6:  { chinese: -0.02, math: 0.02,  english: -0.15, physics: 0.02,  chemistry: 0.12, biology: 0.10 }, // 赵一鸣：理科努力型，英语差
+      7:  { chinese: -0.02, math: -0.05, english: 0.20,  physics: -0.12, chemistry: -0.10, biology: -0.03 }, // 黄诗琪：出国英语好，理科弱
+      8:  { chinese: 0.02,  math: 0.00,  english: 0.02,  physics: -0.01, chemistry: 0.01, biology: 0.00 }, // 王博文：均匀平庸
+      9:  { chinese: 0.10,  math: -0.12, english: 0.12,  physics: -0.15, chemistry: -0.03, biology: 0.02 }, // 刘诗雨：文科好理科弱
+      10: { chinese: -0.12, math: -0.05, english: -0.15, physics: 0.22,  chemistry: 0.10, biology: 0.05 }, // 张昊天：动手强文科不碰
+      11: { chinese: 0.10,  math: -0.06, english: 0.06,  physics: -0.02, chemistry: 0.02, biology: 0.00 }, // 何梦瑶：文科共鸣，成绩波动
+      12: { chinese: -0.03, math: 0.02,  english: 0.15,  physics: -0.10, chemistry: -0.08, biology: -0.03 }, // 孙浩宇：外向英语好
+    };
+
+    const getSubjectBias = (student) => {
+      return SUBJECT_BIAS_BY_ID[student.id] || { chinese: 0, math: 0, english: 0, physics: 0, chemistry: 0, biology: 0 };
+    };
+
+    // 科目得分率修正：语文英语在现实中得分率更低，需要额外压低
+    const SUBJECT_ADJUST = {
+      chinese: -0.10,  // 语文作文扣分多，整体水位低
+      math: 0,
+      english: -0.05,  // 英语略有偏高，小幅修正
+      physics: 0,
+      chemistry: 0,
+      biology: 0
+    };
+
+    const results = state.students.map(student => {
+      const baseGrade = student.stats.grades; // 0-100 总分基础
+      const classBonus = (state.classGrades - 65) * 0.3;
+      const bias = getSubjectBias(student);
+      const scores = {};
+      let total = 0;
+      ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'].forEach(subj => {
+        const full = fullScores[subj];
+        // 非线性映射：将 grades(0-100) 映射到得分率(0.50-0.95)
+        // 压缩底部、保留顶部区分度，避免低分学生出现不现实的极低分
+        // grades 35 → 得分率 ~0.66, grades 95 → 得分率 ~0.93
+        const baseRatio = 0.50 + (baseGrade / 100) * 0.45;
+        const biasFactor = bias[subj]; // 偏科系数（如 0.18 = 该科高出基准 18%）
+        const randomFactor = (Math.random() - 0.5) * 0.12; // ±6% 随机波动，让每次考试有自然差异
+        // 分科 clamp 上限：语文 0.90 / 英语 0.93 / 其余 0.97
+        const clampMax = subj === 'chinese' ? 0.90 : (subj === 'english' ? 0.93 : 0.97);
+        const ratio = Math.max(0.40, Math.min(clampMax, baseRatio + biasFactor + SUBJECT_ADJUST[subj] + randomFactor + classBonus / 300));
+        const score = Math.round(full * ratio);
+        scores[subj] = score;
+        total += score;
+      });
+      return {
+        id: student.id,
+        name: student.name,
+        scores: scores,
+        total: total
+      };
+    }).sort((a, b) => b.total - a.total);
+
+    // 计算班级排名（严格按总分排序，不会倒挂）
+    results.forEach((r, i) => { r.classRank = i + 1; });
+
+    // 年级排名（严格按总分顺序递增，保证高分=好排名，不会倒挂）
+    let gradeRankCursor = Math.floor(Math.random() * 5) + 1;
+    results.forEach((r, i) => {
+      if (i === 0) {
+        r.gradeRank = gradeRankCursor;
+      } else {
+        const gap = Math.floor(Math.random() * 10) + 3; // 相邻学生间隔 3~12 名
+        gradeRankCursor += gap;
+        r.gradeRank = Math.min(300, gradeRankCursor);
+      }
+    });
+
+    // 后处理：避免所有科目最高分集中在同一人
+    const subjectKeys = ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'];
+    const maxHolders = {};
+    subjectKeys.forEach(subj => {
+      let maxIdx = 0;
+      results.forEach((r, i) => {
+        if (r.scores[subj] > results[maxIdx].scores[subj]) maxIdx = i;
+      });
+      maxHolders[subj] = maxIdx;
+    });
+    const holderCounts = {};
+    Object.values(maxHolders).forEach(idx => { holderCounts[idx] = (holderCounts[idx] || 0) + 1; });
+    const dominantEntry = Object.entries(holderCounts).find(([_, c]) => c >= 5);
+    if (dominantEntry) {
+      const domIdx = parseInt(dominantEntry[0]);
+      // 找到该学生有负偏科的科目，随机把最高分让给有正偏科的第二名
+      const subjectsToRedist = subjectKeys.filter(s =>
+        (SUBJECT_BIAS_BY_ID[results[domIdx].id] || {})[s] < 0
+      );
+      const shuffle = subjectsToRedist.sort(() => Math.random() - 0.5).slice(0, 2);
+      shuffle.forEach(subj => {
+        let secondIdx = -1, secondScore = -1;
+        results.forEach((r, i) => {
+          if (i !== domIdx && r.scores[subj] > secondScore) {
+            secondScore = r.scores[subj];
+            secondIdx = i;
+          }
+        });
+        if (secondIdx >= 0) {
+          const boost = Math.floor(Math.random() * 5) + 1;
+          const full = fullScores[subj];
+          const newScore = Math.min(full, results[domIdx].scores[subj] + boost);
+          results[secondIdx].total += (newScore - results[secondIdx].scores[subj]);
+          results[secondIdx].scores[subj] = newScore;
+        }
+      });
+      // 重新排序（总分可能变化）
+      results.sort((a, b) => b.total - a.total);
+      results.forEach((r, i) => { r.classRank = i + 1; });
+      gradeRankCursor = Math.floor(Math.random() * 5) + 1;
+      results.forEach((r, i) => {
+        if (i === 0) {
+          r.gradeRank = gradeRankCursor;
+        } else {
+          const gap = Math.floor(Math.random() * 10) + 3;
+          gradeRankCursor += gap;
+          r.gradeRank = Math.min(300, gradeRankCursor);
+        }
+      });
+    }
+
+    // 班级统计
+    const subjects = ['chinese', 'math', 'english', 'physics', 'chemistry', 'biology'];
+    const stats = { averageScore: 0, topScore: 0, passCount: 0, subjectStats: {} };
+    stats.averageScore = Math.round(results.reduce((s, r) => s + r.total, 0) / results.length);
+    stats.topScore = results[0]?.total || 0;
+    stats.passCount = results.filter(r => r.total >= 450).length;
+    subjects.forEach(subj => {
+      const full = fullScores[subj];
+      const passLine = full * 0.6;
+      const scores = results.map(r => r.scores[subj]);
+      const avg = Math.round(scores.reduce((s, v) => s + v, 0) / scores.length);
+      const max = Math.max(...scores);
+      const passRate = Math.round(scores.filter(v => v >= passLine).length / scores.length * 100);
+      stats.subjectStats[subj] = { average: avg, max: max, passRate: passRate, full: full };
+    });
+
+    // 与上次考试对比，计算进退步
+    const lastExam = state.examHistory && state.examHistory[state.examHistory.length - 1];
+    if (lastExam && lastExam.rankings) {
+      const lastRankMap = {};
+      lastExam.rankings.forEach(r => { lastRankMap[r.id] = r.classRank; });
+      results.forEach(r => {
+        const prev = lastRankMap[r.id];
+        if (prev != null) {
+          r.rankChange = prev - r.classRank; // 正数=进步，负数=退步
+        } else {
+          r.rankChange = null;
+        }
+      });
+    } else {
+      results.forEach(r => { r.rankChange = null; });
+    }
+
+    // 计算进步/退步最大的3人
+    const withChange = results.filter(r => r.rankChange != null);
+    const topMovers = [...withChange].sort((a, b) => b.rankChange - a.rankChange).slice(0, 3);
+    const topFallers = [...withChange].sort((a, b) => a.rankChange - b.rankChange).slice(0, 3);
+
+    return {
+      examIndex: examCount,
+      examName: examName,
+      day: state.day,
+      rankings: results,
+      averageScore: stats.averageScore,
+      topScore: stats.topScore,
+      passCount: stats.passCount,
+      subjectStats: stats.subjectStats,
+      topMovers: topMovers,
+      topFallers: topFallers,
+      isFirstExam: !lastExam
+    };
+  },
+
+  // 保存考试结果到历史记录，并写入主页面剧情日志
+  saveExamResult(state, results) {
+    const newState = { ...state };
+    newState.examHistory = [...(state.examHistory || []), results];
+
+    // 构建考试摘要写入 storyLog
+    const examName = results.examName || `第${results.examIndex}次考试`;
+    const logEntries = [];
+
+    // 考试标题
+    logEntries.push({
+      id: _uid('exam_report_title'),
+      type: 'system',
+      text: `📋 ${examName}成绩报告`
+    });
+
+    // 班级概览
+    logEntries.push({
+      id: _uid('exam_report_overview'),
+      type: 'narrator',
+      text: `班级平均分：${results.averageScore} 分 | 最高分：${results.topScore} 分 | 本科上线：${results.passCount} 人`
+    });
+
+    // 成绩排名表（前5名 + 关键数据）
+    if (results.rankings && results.rankings.length > 0) {
+      const subjectLabels = {
+        chinese: '语文', math: '数学', english: '英语',
+        physics: '物理', chemistry: '化学', biology: '生物'
+      };
+
+      let rankText = '【班级排名】\n';
+      const topN = results.rankings.slice(0, 5);
+      topN.forEach((s, i) => {
+        const change = s.rankChange != null
+          ? (s.rankChange > 0 ? ` ↑${s.rankChange}` : s.rankChange < 0 ? ` ↓${Math.abs(s.rankChange)}` : '')
+          : '';
+        rankText += `${i + 1}. ${s.name} ${s.total}分（年级第${s.gradeRank}）${change}\n`;
+      });
+
+      // 如果人数超过5，补充后续学生简略信息
+      if (results.rankings.length > 5) {
+        rankText += `——\n`;
+        results.rankings.slice(5).forEach((s, i) => {
+          const change = s.rankChange != null
+            ? (s.rankChange > 0 ? ` ↑${s.rankChange}` : s.rankChange < 0 ? ` ↓${Math.abs(s.rankChange)}` : '')
+            : '';
+          rankText += `${i + 6}. ${s.name} ${s.total}分${change}\n`;
+        });
+      }
+
+      logEntries.push({
+        id: _uid('exam_report_ranking'),
+        type: 'narrator',
+        text: rankText.trim()
+      });
+    }
+
+    // 进退步亮点
+    if (!results.isFirstExam) {
+      const highlights = [];
+      if (results.topMovers && results.topMovers.length > 0) {
+        const moversText = results.topMovers.map(s => `${s.name}(↑${s.rankChange})`).join('、');
+        highlights.push(`进步最大：${moversText}`);
+      }
+      if (results.topFallers && results.topFallers.length > 0) {
+        const fallersText = results.topFallers.map(s => `${s.name}(↓${Math.abs(s.rankChange)})`).join('、');
+        highlights.push(`退步明显：${fallersText}`);
+      }
+      if (highlights.length > 0) {
+        logEntries.push({
+          id: _uid('exam_report_movers'),
+          type: 'narrator',
+          text: highlights.join('\n')
+        });
+      }
+    }
+
+    // 各科平均
+    if (results.subjectStats) {
+      const subjectLabels = {
+        chinese: '语文', math: '数学', english: '英语',
+        physics: '物理', chemistry: '化学', biology: '生物'
+      };
+      const parts = Object.entries(results.subjectStats).map(([key, val]) => {
+        const label = subjectLabels[key] || key;
+        return `${label} ${val.average}分`;
+      });
+      if (parts.length > 0) {
+        logEntries.push({
+          id: _uid('exam_report_subjects'),
+          type: 'narrator',
+          text: `【各科均分】${parts.join(' | ')}`
+        });
+      }
+    }
+
+    // 结尾
+    logEntries.push({
+      id: _uid('exam_report_end'),
+      type: 'narrator',
+      text: `你在成绩单上仔细标注了需要重点关注的同学，合上了成绩册。`
+    });
+
+    // ===== 考试结果反哺班级状态 =====
+    // 现实逻辑：考试结果会影响学生士气、学习氛围，进而影响后续学习状态
+    const actualAvg = results.averageScore; // 实际平均分（满分750）
+    // 根据当前 classGrades 推算预期平均分
+    const expectedRatio = 0.50 + (newState.classGrades / 100) * 0.45;
+    // 语文150分×(-0.10) + 英语150分×(-0.05) = -22.5分，其余科目adjust=0
+    const subjectAdjustTotal = 150 * (-0.10) + 150 * (-0.05); // = -22.5
+    const expectedAvg = 750 * expectedRatio + subjectAdjustTotal;
+    const diff = actualAvg - expectedAvg; // 正=超预期，负=低于预期
+
+    let feedbackText = '';
+    let gradeDelta = 0;
+    let cohesionDelta = 0;
+    let mentalDelta = 0;
+
+    if (diff >= 30) {
+      // 大幅超预期：士气大振，学习氛围高涨
+      gradeDelta = 2;
+      cohesionDelta = 2;
+      mentalDelta = 3;
+      feedbackText = '\n\n这次考试大家普遍发挥出色，远超预期。教室里洋溢着兴奋的气氛，连平时最不自信的同学眼里都闪着光。照这个势头下去，未来可期。';
+    } else if (diff >= 10) {
+      // 小幅超预期：考得不错，信心提升
+      gradeDelta = 1;
+      cohesionDelta = 1;
+      mentalDelta = 1;
+      feedbackText = '\n\n成绩比预想的要好一些。你在班会上表扬了进步明显的同学，大家的学习劲头更足了。';
+    } else if (diff > -10) {
+      // 符合预期：正常发挥，不骄不馁
+      gradeDelta = 0;
+      cohesionDelta = 0;
+      mentalDelta = 0;
+      feedbackText = '\n\n成绩和预期差不多，属于正常发挥。你提醒大家不要松懈，继续按部就班复习。';
+    } else if (diff > -30) {
+      // 小幅低于预期：考砸了，士气低落
+      gradeDelta = -1;
+      cohesionDelta = 0;
+      mentalDelta = -2;
+      feedbackText = '\n\n这次考试成绩不太理想，不少同学耷拉着脑袋。你没有批评大家，而是和他们一起分析了错题——一次失利不算什么，重要的是找到问题。';
+    } else {
+      // 大幅低于预期：严重失利，需要反思
+      gradeDelta = -2;
+      cohesionDelta = -1;
+      mentalDelta = -3;
+      feedbackText = '\n\n成绩出来的那一刻，教室里一片死寂。分数比预想的低了太多，你看着成绩单，眉头紧锁——是教学方法出了问题，还是大家心态崩了？接下来必须调整了。';
+    }
+
+    // 应用变化
+    if (gradeDelta !== 0) {
+      newState.classGrades = Math.max(0, Math.min(100, newState.classGrades + gradeDelta));
+    }
+    if (cohesionDelta !== 0) {
+      newState.cohesion = Math.max(0, Math.min(100, newState.cohesion + cohesionDelta));
+    }
+    if (mentalDelta !== 0) {
+      newState.students = newState.students.map(s => ({
+        ...s,
+        stats: {
+          ...s.stats,
+          mental: Math.max(0, Math.min(100, s.stats.mental + mentalDelta))
+        }
+      }));
+    }
+
+    if (feedbackText) {
+      logEntries.push({
+        id: _uid('exam_feedback'),
+        type: 'narrator',
+        text: feedbackText.trim()
+      });
+    }
+
+    // ===== 如果是高考，加入查分报喜消息 =====
+    if (results.examIndex === 8 && results.rankings) {
+      logEntries.push({
+        id: _uid('score_day'),
+        type: 'system',
+        text: '——— 两周后 · 出分日 ———'
+      });
+      logEntries.push({
+        id: _uid('score_day_narr'),
+        type: 'narrator',
+        text: '出分那天，你的手机从早响到晚。消息一条接一条地进来——'
+      });
+
+      // 为每个学生生成报喜消息，根据他们的分数和人设
+      const studentMessages = [];
+      results.rankings.forEach(s => {
+        const student = GameData.students.find(st => st.id === s.id);
+        if (!student) return;
+        let msg = '';
+        const score = s.total;
+        const name = s.name;
+
+        // 根据人设和分数生成不同语气的消息
+        switch (s.id) {
+          case 1: // 林墨白 学霸
+            msg = score > 670 ? `${name}：老师，${score}分。谢谢您。` : `${name}：老师，我考了${score}分，不太理想，让您失望了。`;
+            break;
+          case 2: // 陈浩然 体育生
+            msg = `${name}：老师！！！我文化分过线了！！！体育也过了！！！我能上体大了！！！`;
+            break;
+          case 3: // 苏晚晴 班长
+            msg = `${name}：老师，我考了${score}分，应该能去第一志愿了。这一年谢谢您，您辛苦了。`;
+            break;
+          case 4: // 周子轩 游戏宅
+            msg = score > 550 ? `${name}：老师，${score}，比我估的高。还行吧。（其实他偷偷开心了一晚上）` : `${name}：老师，${score}，能上个本科就行。`;
+            break;
+          case 5: // 沈知夏 文艺少女
+            msg = `${name}：老师，我考了${score}分，应该能去我想去的那个中文系了。真的谢谢您。`;
+            break;
+          case 6: // 赵一鸣 努力型
+            msg = score > 500 ? `${name}：老师！我考了${score}分！我真的做到了！谢谢您一直鼓励我！` : `${name}：老师，我考了${score}分，虽然不是很好，但我尽力了。谢谢您。`;
+            break;
+          case 7: // 黄诗琪 富家女
+            msg = `${name}：老师～我考了${score}分！我妈说要送我出国，不过我还是想留在国内～谢啦老师！`;
+            break;
+          case 8: // 王博文 透明人
+            msg = `${name}：老师，我是王博文。我考了${score}分，能上二本了。谢谢您这一年的照顾。`;
+            break;
+          case 9: // 刘诗雨 乖乖女
+            msg = `${name}：老师呜呜呜我考了${score}分！比我估的高了三十分！谢谢您老师呜呜呜`;
+            break;
+          case 10: // 张昊天 叛逆
+            msg = score > 450 ? `${name}：老师，我${score}，过线了。谢了。（你知道他说出这句话有多难）` : `${name}：老师，我考了${score}，准备去当兵了。这一年麻烦您了。`;
+            break;
+          case 11: // 何梦瑶 转学生
+            msg = `${name}：老师，我考了${score}分。这一年，谢谢您。`;
+            break;
+          case 12: // 孙浩宇 开心果
+            msg = `${name}：老师！！！我数学居然及格了！！！总分${score}！！！我有学上了！！！今晚开黑吗老师我带你！`;
+            break;
+          default:
+            msg = `${name}：老师，我考了${score}分，谢谢您。`;
+        }
+        studentMessages.push(msg);
+      });
+
+      logEntries.push({
+        id: _uid('score_messages'),
+        type: 'narrator',
+        text: studentMessages.join('\n')
+      });
+
+      logEntries.push({
+        id: _uid('score_end'),
+        type: 'narrator',
+        text: '你一条一条地回，回着回着，眼眶就湿了。\n\n这一年，真的结束了。'
+      });
+    }
+
+    newState.storyLog = _trimLog([...newState.storyLog, ...logEntries]);
+
+    // ===== 约定系统：考试后检查约定是否到期 =====
+    const pactCheck = checkPactsAfterExam(newState, results);
+    if (pactCheck.updatedPacts) {
+      newState.activePacts = pactCheck.updatedPacts;
+    }
+    if (pactCheck.followupEvent) {
+      newState.reviewingPactId = pactCheck.reviewingPactId;
+      newState.currentEvent = pactCheck.followupEvent;
+      newState.phase = 'event';
+      // 记录到事件历史
+      if (!newState.eventHistory.includes(pactCheck.followupEvent.id)) {
+        newState.eventHistory = [...newState.eventHistory, pactCheck.followupEvent.id];
+      }
+    }
+
+    return newState;
+  },
+
+  // 检查结局（在高考结束后调用）
+  checkEnding(state) {
+    // 高考结束后判定结局
+    if (state.examCount >= 8) {
+      // 获取高考实际成绩（最后一次考试）
+      const gaokaoResult = state.examHistory && state.examHistory.length > 0
+        ? state.examHistory[state.examHistory.length - 1]
+        : null;
+      
+      // 将高考平均分（满分750）映射到0-100分制
+      // 300分=0（基本没学），750分=100（满分）
+      let gaokaoScore = 65;
+      if (gaokaoResult && gaokaoResult.averageScore) {
+        gaokaoScore = Math.max(0, Math.min(100, (gaokaoResult.averageScore - 300) / 4.5));
+      }
+      
+      // 综合分：30%平时状态 + 70%高考实际成绩
+      const finalScore = state.classGrades * 0.3 + gaokaoScore * 0.7;
+      const cohesion = state.cohesion;
+      // 周制行动点版：burnout 判定用 burnoutRisk（班级心理低迷累计 ≥3 周）
+      const isBurnout = state.burnoutRisk === true;
+
+      // ===== 第一步：判定主结局维度（成绩+凝聚力）=====
+      let mainEnding;
+      if (finalScore > 62 && cohesion > 70) {
+        mainEnding = 'elite';
+      } else if (cohesion > 80) {
+        mainEnding = 'warm';
+      } else if (finalScore > 44) {
+        mainEnding = 'growth';
+      } else if (cohesion < 20) {
+        mainEnding = 'chaos';
+      } else {
+        mainEnding = 'growth'; // 兜底
+      }
+
+      // ===== 第二步：根据是否燃尽，组合不同结局文本 =====
+      const endings = {
+        elite: {
+          normal: {
+            id: 'ending_elite',
+            name: '桃李满天下',
+            type: 'best',
+            description: '全班发挥出色，多人考入顶尖学府。你站在毕业典礼的讲台上，看着台下一张张笑脸，知道这一年的辛苦都值了。你成为了传说中的名师。'
+          },
+          burnout: {
+            id: 'ending_elite_burnout',
+            name: '桃李满天下·燃尽',
+            type: 'bittersweet',
+            description: '孩子们考得都很好，多人考入了理想的大学。但你没有出现在毕业典礼上——高考结束的第二天，你就因为过度劳累住进了医院。看着家长群里满屏的感谢，你躺在病床上笑了笑。这一切，值得吗？也许吧。'
+          }
+        },
+        warm: {
+          normal: {
+            id: 'ending_warm',
+            name: '温暖的回忆',
+            type: 'good',
+            description: '也许成绩不是最好的，但这一年成为了所有人最珍贵的回忆。毕业晚会上大家哭成一团，约定每年都要回来看你。很多年后，你还会收到他们的消息。'
+          },
+          burnout: {
+            id: 'ending_warm_burnout',
+            name: '温暖的回忆·燃尽',
+            type: 'bittersweet',
+            description: '这一年，你把所有的爱和精力都给了学生。他们都很爱你，毕业时抱着你哭。但你知道自己撑不住了——长期的熬夜和焦虑让你的身体发出了警报。送走他们之后，你申请了长假。'
+          }
+        },
+        growth: {
+          normal: {
+            id: 'ending_growth',
+            name: '各自的成长',
+            type: 'normal',
+            description: '每个人都找到了自己的方向，走向了不同的未来。有人考去了远方，有人留在家乡。不是所有人都考进了名校，但这一年他们都长大了。你也是。'
+          },
+          burnout: {
+            id: 'ending_burnout',
+            name: '心力交瘁',
+            type: 'bittersweet',
+            description: '你拼尽了全力，孩子们也算正常发挥，大部分人都有学上。但你知道自己油尽灯枯了。这一年你瘦了十斤，失眠了无数个夜晚，最后连笑都觉得累。教育这条路，你可能需要歇一歇了。'
+          }
+        },
+        chaos: {
+          normal: {
+            id: 'ending_chaos',
+            name: '失控的班级',
+            type: 'bad',
+            description: '班级彻底失控，你被调离了岗位。最后那几个月，教室里乱成一锅粥，高考成绩自然惨不忍睹。你收拾东西离开办公室的时候，没有学生来送你。这是一次失败的教育经历。'
+          },
+          burnout: {
+            id: 'ending_chaos_burnout',
+            name: '满盘皆输',
+            type: 'bad',
+            description: '你累垮了，班级也没管好。高考成绩一塌糊涂，还有几个学生连专科线都没上。你躺在医院里看着天花板，想不通这一年到底是为了什么。也许你从一开始就不适合当班主任。'
+          }
+        }
+      };
+
+      return endings[mainEnding][isBurnout ? 'burnout' : 'normal'];
+    }
+
+    // 日常极端状态预警（不直接结局，返回 null）
+    return null;
+  },
+
+  // 存档
+  saveGame(state, slot = 0) {
+    const saveData = {
+      ...state,
+      savedAt: new Date().toISOString(),
+      version: '1.0'
+    };
+    localStorage.setItem(`teacher_sim_save_${slot}`, JSON.stringify(saveData));
+    return true;
+  },
+
+  // 读档
+  loadGame(slot = 0) {
+    const data = localStorage.getItem(`teacher_sim_save_${slot}`);
+    if (!data) return null;
+    try {
+      const save = JSON.parse(data);
+      // 用初始状态作为兜底，补齐旧版本存档可能缺失的字段
+      const initial = this.getInitialState();
+      // 兼容旧存档：如果没有 absoluteDay，根据 day/month 推算
+      const savedAbsoluteDay = save.absoluteDay || (() => {
+        const monthDays = { 9: 30, 10: 31, 11: 30, 12: 31, 1: 31, 2: 28, 3: 31, 4: 30, 5: 31, 6: 30 };
+        const monthOrder = [9, 10, 11, 12, 1, 2, 3, 4, 5, 6];
+        let abs = 0;
+        const m = save.month || 9;
+        const d = save.day || 1;
+        for (const mo of monthOrder) {
+          if (mo === m) { abs += d; break; }
+          abs += monthDays[mo] || 30;
+        }
+        return abs;
+      })();
+      // 兼容旧存档：根据 absoluteDay 推算 weekIndex
+      const computedWeekIndex = save.weekIndex || Math.floor((savedAbsoluteDay - 1) / 7) + 1;
+      const merged = {
+        ...initial,
+        ...save,
+        weekIndex: computedWeekIndex,
+        absoluteDay: savedAbsoluteDay,
+        // 确保对象类字段也被合并（浅合并一层）
+        trustMap: { ...initial.trustMap, ...(save.trustMap || {}) },
+        studentInteractions: { ...initial.studentInteractions, ...(save.studentInteractions || {}) },
+        teachingProgress: { ...initial.teachingProgress, ...(save.teachingProgress || {}) },
+        examHistory: save.examHistory || [],
+        displayedStoryIds: save.displayedStoryIds || []
+      };
+      // 兼容旧存档：如果没有 displayedStoryIds，自动收集 storyLog 中的 ID
+      if (merged.displayedStoryIds.length === 0 && save.storyLog && save.storyLog.length > 0) {
+        merged.displayedStoryIds = save.storyLog.filter(item => item.id).map(item => item.id);
+      }
+      // 兼容旧存档：确保 talkHistory 每个学生的 _meta 字段存在
+      if (merged.talkHistory) {
+        const _defaultMeta = { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 };
+        Object.keys(merged.talkHistory).forEach(sid => {
+          if (typeof merged.talkHistory[sid] === 'object' && !merged.talkHistory[sid]._meta) {
+            merged.talkHistory[sid]._meta = { ..._defaultMeta };
+          }
+        });
+      }
+      // 兼容旧存档：daysSinceDiscipline 是按天递增，迁移到按周
+      if (save.absoluteDay && !save._migratedToWeekly) {
+        merged.daysSinceDiscipline = Math.floor((save.daysSinceDiscipline || 0) / 7);
+        merged._migratedToWeekly = true;
+      }
+      return merged;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  // 获取所有存档
+  getAllSaves() {
+    const saves = [];
+    for (let i = 0; i < 5; i++) {
+      const data = localStorage.getItem(`teacher_sim_save_${i}`);
+      if (data) {
+        try {
+          const save = JSON.parse(data);
+          saves.push({
+            slot: i,
+            day: save.day,
+            savedAt: save.savedAt,
+            cohesion: save.cohesion,
+            classGrades: save.classGrades
+          });
+        } catch (e) {
+          saves.push({ slot: i, empty: true });
+        }
+      } else {
+        saves.push({ slot: i, empty: true });
+      }
+    }
+    return saves;
+  },
+  // ========== 游戏总结（结束游戏） ==========
+  generateSummary(state) {
+    const students = GameData.students;
+    const trustMap = state.trustMap || {};
+    const interactions = state.studentInteractions || {};
+    const examHistory = state.examHistory || [];
+
+    // 1. 计算总天数
+    const totalDays = state.day - 1; // 已经过去的完整天数
+
+    // 2. 统计互动次数
+    const interactionEntries = students.map(s => ({
+      name: s.name,
+      count: interactions[s.id] || 0,
+      trust: trustMap[s.id] || 0
+    })).sort((a, b) => b.count - a.count);
+
+    const totalInteractions = interactionEntries.reduce((sum, e) => sum + e.count, 0);
+    const topInteracted = interactionEntries.filter(e => e.count > 0).slice(0, 3);
+
+    // 3. 考试统计
+    const examCount = examHistory.length;
+    let avgScoreTrend = '尚无数据';
+    if (examHistory.length >= 2) {
+      const firstAvg = examHistory[0].rankings
+        ? examHistory[0].rankings.reduce((s, r) => s + r.total, 0) / examHistory[0].rankings.length
+        : 0;
+      const lastAvg = examHistory[examHistory.length - 1].rankings
+        ? examHistory[examHistory.length - 1].rankings.reduce((s, r) => s + r.total, 0) / examHistory[examHistory.length - 1].rankings.length
+        : 0;
+      const diff = Math.round(lastAvg - firstAvg);
+      avgScoreTrend = diff > 0 ? `班级均分上升 ${diff} 分` : diff < 0 ? `班级均分下降 ${Math.abs(diff)} 分` : '班级均分持平';
+    } else if (examHistory.length === 1) {
+      const onlyAvg = examHistory[0].rankings
+        ? Math.round(examHistory[0].rankings.reduce((s, r) => s + r.total, 0) / examHistory[0].rankings.length)
+        : 0;
+      avgScoreTrend = `班级均分 ${onlyAvg} 分（仅1次考试）`;
+    }
+
+    // 4. 能力成长
+    const abilityGrowth = {
+      teaching: state.teaching || 1,
+      insight: state.insight || 1,
+      management: state.management || 1
+    };
+
+    // 5. 班级状态
+    const cohesion = state.cohesion || 50;
+    const classGrades = state.classGrades || 65;
+
+    // 6. 信任度分布
+    const trustHigh = interactionEntries.filter(e => e.trust >= 60).length;
+    const trustMid = interactionEntries.filter(e => e.trust >= 30 && e.trust < 60).length;
+    const trustLow = interactionEntries.filter(e => e.trust < 30).length;
+
+    // 7. 生成评语
+    let title = '';
+    let description = '';
+
+    if (totalDays <= 3) {
+      title = '初来乍到';
+      description = `你在高三（7）班度过了 ${totalDays} 天。虽然时间不长，但每一天的选择都在悄然播种。也许下次，你可以多和学生们聊聊——他们会给你意想不到的回应。`;
+    } else if (totalDays <= 14) {
+      if (totalInteractions >= 8) {
+        title = '春风化雨';
+        description = `${totalDays} 天的时光里，你与学生们建立了 ${totalInteractions} 次对话。你正在成为他们信赖的人。${avgScoreTrend !== '尚无数据' ? avgScoreTrend + '，' : ''}班级凝聚力为 ${cohesion}。继续走下去，你会看到改变。`;
+      } else {
+        title = '摸着石头过河';
+        description = `${totalDays} 天的班主任生涯，你进行了 ${totalInteractions} 次互动。高三的时间很紧，但你已经迈出了第一步。${avgScoreTrend !== '尚无数据' ? avgScoreTrend + '。' : ''}也许下一轮，可以尝试更多地走近学生。`;
+      }
+    } else if (totalDays <= 60) {
+      if (cohesion >= 60 && totalInteractions >= 15) {
+        title = '良师益友';
+        description = `${totalDays} 天的朝夕相处，你赢得了学生们的信任——${trustHigh} 名学生与你建立了深厚关系。${avgScoreTrend}，班级凝聚力达到 ${cohesion}。你不仅是一位老师，更是他们的朋友。`;
+      } else if (cohesion < 40) {
+        title = '艰难前行';
+        description = `${totalDays} 天的管理之路并不平坦。班级凝聚力 ${cohesion}，${avgScoreTrend}。但每一个教育者都会经历这样的阶段——重要的是你从未放弃。`;
+      } else {
+        title = '稳步前进';
+        description = `${totalDays} 天的坚守，班级凝聚力 ${cohesion}，${avgScoreTrend}。你在教学（${abilityGrowth.teaching}）、洞察（${abilityGrowth.insight}）、管理（${abilityGrowth.management}）三个维度都在成长。高三的路还长，但方向是对的。`;
+      }
+    } else {
+      if (cohesion >= 70 && totalInteractions >= 30) {
+        title = '桃李满天下';
+        description = `${totalDays} 天——你几乎走完了整个高三学年。${trustHigh} 名学生与你建立了深厚信任，${avgScoreTrend}。你改变了这个班级的轨迹，也改变了自己。这段旅程，值得铭记。`;
+      } else {
+        title = '岁月如歌';
+        description = `${totalDays} 天的班主任生涯即将落幕。班级凝聚力 ${cohesion}，${avgScoreTrend}。你与 ${topInteracted.length} 名学生建立了特别的联系。教育的意义，往往不在当下显现，而在多年以后回响。`;
+      }
+    }
+
+    return {
+      title,
+      description,
+      stats: {
+        totalDays,
+        totalInteractions,
+        topInteracted,
+        examCount,
+        avgScoreTrend,
+        abilityGrowth,
+        cohesion,
+        classGrades,
+        trustDistribution: { high: trustHigh, mid: trustMid, low: trustLow }
+      }
+    };
+  }
+};

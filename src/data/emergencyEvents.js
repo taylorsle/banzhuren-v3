@@ -1,0 +1,698 @@
+// 班主任模拟器·突发事件池
+// 每周结算时按概率 + 前置条件触发
+// 条件函数 condition(state) 返回 true 时该事件可选
+// 事件包含 choices，玩家选择后执行 effect
+// effect 字段约定：
+//   - 数字字段：cohesion, classGrades, avgMentalHealth 等
+//   - studentsApply: 对满足条件的学生应用效果，{ mental: ±N, grades: ±N, obedience: ±N }
+//   - trustMap: { studentId: ±N }
+
+export const emergencyEvents = [
+  // ============= 纪律类 =============
+  {
+    id: 'emerg_dispute_1',
+    title: '学生起冲突',
+    description: '课间两个学生因为借橡皮的事吵了起来，动静越来越大，眼看就要动手。',
+    condition: (s) => s.cohesion < 40 && (s.daysSinceDiscipline || 0) >= 7,
+    category: 'discipline',
+    choices: [
+      {
+        text: '把两人叫到办公室，分别谈话',
+        result: '你把两人分开，先单独问清楚原委，再让他们面对面道歉。两个人低着头不说话，但气氛缓和下来了。',
+        effect: { cohesion: 2, managementExp: 1 }
+      },
+      {
+        text: '让班长介入调解，你在旁边观察',
+        result: '班长把两人叫到走廊谈了几分钟，回来时虽然还僵着脸，但至少没再起冲突。',
+        effect: { cohesion: 1, classGrades: 0 }
+      },
+      {
+        text: '当着全班批评，警示其他人',
+        result: '你把事情在班上说了，希望其他学生引以为戒。短期看班级安静了，但有几个学生私下议论你"小题大做"。',
+        effect: { cohesion: -1, managementExp: 2, daysSinceDiscipline: 0 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_phone_1',
+    title: '手机事件',
+    description: '今天巡堂时你发现后排有学生在用手机打游戏，没收时他态度很抵触。',
+    condition: (s) => s.weekIndex >= 4 && (s.daysSinceDiscipline || 0) >= 5,
+    category: 'discipline',
+    choices: [
+      {
+        text: '暂扣手机，通知家长',
+        result: '你按学校规定暂扣手机，通知家长来取。家长电话里说了声"麻烦老师了"，学生脸色不太好看但没说什么。',
+        effect: { managementExp: 1, cohesion: -1, studentsApply: { mental: -2 } }
+      },
+      {
+        text: '课后单独谈话，了解情况',
+        result: '课后你找他单独聊了聊，他说父母最近总吵架，回家也不想回去。你没再多说，只是把手机还给了他。',
+        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 1 } }
+      },
+      {
+        text: '不没收，要求他上交给班主任保管',
+        result: '你没有当场没收，让他在放学前把手机交到办公室保管，明天再还。他犹豫了一下，答应了。',
+        effect: { managementExp: 1, cohesion: 1 }
+      }
+    ]
+  },
+
+  // ============= 心理危机类 =============
+  {
+    id: 'emerg_cry_class',
+    title: '课上突然哭泣',
+    description: '正在上课时，靠窗的一个女生突然趴在桌上哭了起来，怎么也止不住。',
+    condition: (s) => {
+      const avgMh = s.students.reduce((sum, st) => sum + st.stats.mental, 0) / s.students.length;
+      return avgMh < 40;
+    },
+    category: 'psych',
+    choices: [
+      {
+        text: '让课代表带她去办公室休息',
+        result: '你让课代表陪她去办公室，给她倒了杯热水。下午她回来的时候眼睛还有点红，但情绪已经稳定了。',
+        effect: { cohesion: 1, studentsApply: { mental: 2 } }
+      },
+      {
+        text: '下课后亲自找她谈心',
+        result: '下课后你找她单独聊了聊，家里出了一些事。你没给建议，只是听她说。临走时她说"谢谢老师"。',
+        effect: { insightExp: 3, trustMap: {}, studentsApply: { mental: 4 } }
+      },
+      {
+        text: '先继续上课，让别的同学别管她',
+        result: '你犹豫了一下，决定先把这节课上完。下课去看她的时候，她已经自己擦干眼泪装作没事了。',
+        effect: { classGrades: 0, studentsApply: { mental: -3 } }
+      }
+    ]
+  },
+  {
+    id: 'emerg_school_refusal',
+    title: '拒绝上学',
+    description: '今天有个学生没来上学，班主任打家长电话，家长说孩子在家不肯出门，已经两天了。',
+    condition: (s) => {
+      return s.students.some(st => st.stats.mental < 30);
+    },
+    category: 'psych',
+    choices: [
+      {
+        text: '下班后上门家访',
+        result: '你下班后去了他家，跟他和父母都聊了聊，没有说教，只是了解情况。第二天他来了学校。',
+        effect: { trustMap: {}, studentsApply: { mental: 5 } }
+      },
+      {
+        text: '让家长先带孩子去看医生',
+        result: '你建议家长带孩子先去医院看看，必要时接受专业帮助。学校的事可以后面再说。',
+        effect: { managementExp: 1, studentsApply: { mental: 1 } }
+      },
+      {
+        text: '让班上的好朋友去他家看看',
+        result: '你让他的好朋友周末去他家陪陪他，希望同龄人的陪伴能让他好受点。',
+        effect: { cohesion: 2, studentsApply: { mental: 2 } }
+      }
+    ]
+  },
+
+  // ============= 考前焦虑类 =============
+  {
+    id: 'emerg_pre_exam_anxiety',
+    title: '考前焦虑蔓延',
+    description: '下周就是月考，班里弥漫着紧张气氛，好几个学生跟你说"睡不着""脑子里全是考试"。',
+    condition: (s) => {
+      // 考试周前一周
+      const examPreWeeks = [3, 8, 13, 18, 25, 30, 35, 39];
+      return examPreWeeks.includes(s.weekIndex);
+    },
+    category: 'exam',
+    choices: [
+      {
+        text: '开一次主题班会，专门讲考前心态',
+        result: '你用一节班会课跟大家聊了聊"怎么面对考试焦虑"，不是打鸡血，而是承认紧张是正常的。',
+        effect: { cohesion: 3, studentsApply: { mental: 2 } }
+      },
+      {
+        text: '私下找几个压力大的学生谈心',
+        result: '你私下找了三四个压力特别大的学生聊了聊，让他们明白一次考试说明不了什么。',
+        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 3 } }
+      },
+      {
+        text: '减少本周作业量，让大家早点休息',
+        result: '你把本周的作业减了三分之一，希望他们能有时间睡个好觉。',
+        effect: { studentsApply: { mental: 3, grades: -1 } }
+      }
+    ]
+  },
+
+  // ============= 学霸压力类 =============
+  {
+    id: 'emerg_top_student_break',
+    title: '学霸崩溃',
+    description: '林墨白今天突然来找你，眼睛红红的。她说"我是不是考不到第一了"。',
+    condition: (s) => {
+      const top = s.students.find(st => st.id === 1);
+      return top && top.stats.grades > 90 && top.stats.mental < 50;
+    },
+    involvedStudents: [1],
+    category: 'psych',
+    choices: [
+      {
+        text: '跟她聊聊"完美主义"的代价',
+        result: '你没有否认她的感受，而是温和地跟她聊了聊"完美主义"这件事。临走时她说"我会想一想的"。',
+        effect: { trustMap: { 1: 3 }, studentsApply: { mental: 4 } }
+      },
+      {
+        text: '告诉她一次成绩不能定义她',
+        result: '你直接告诉她，一次考试的排名不能定义她的价值。她点点头，没说什么就走了，希望她能听进去。',
+        effect: { trustMap: { 1: 1 }, studentsApply: { mental: 2 } }
+      },
+      {
+        text: '建议她这周少做题，多休息',
+        result: '你建议她这周不要再刷题了，去散散步、听听音乐。她犹豫了一下，点头答应了。',
+        effect: { trustMap: { 1: 2 }, studentsApply: { mental: 3, grades: -1 } }
+      }
+    ]
+  },
+
+  // ============= 家校类 =============
+  {
+    id: 'emerg_parent_visit',
+    title: '家长来闹',
+    description: '今天一位家长怒气冲冲地来办公室，说孩子回家哭诉"老师针对他"，要求你给个说法。',
+    condition: (s) => {
+      // 最近联系过家长且凝聚力低
+      return s.cohesion < 50 && s.weekIndex >= 5;
+    },
+    category: 'family',
+    choices: [
+      {
+        text: '耐心听完，先承认沟通不够',
+        result: '你没有急着辩解，而是先承认了跟家长沟通不够。家长情绪缓和下来后，你们一起分析了孩子的情况。',
+        effect: { cohesion: 2, managementExp: 2 }
+      },
+      {
+        text: '约家长下周详谈，今天先安抚',
+        result: '你跟家长说"今天时间紧，约下周一详谈"，同时把学生最近的进步点列给他看。家长走的时候脸色好多了。',
+        effect: { cohesion: 1, managementExp: 1 }
+      },
+      {
+        text: '据理力争，摆事实讲道理',
+        result: '你拿出最近的作业、试卷，一条条说明情况。家长虽然嘴上不服，但也找不到反驳的，临走时态度软了下来。',
+        effect: { managementExp: 2, cohesion: -1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_parent_thanks',
+    title: '家长的感谢',
+    description: '今天放学后一位家长特意来学校，给你送了一袋水果，说是孩子最近变化很大，谢谢你的关心。',
+    condition: (s) => s.weekIndex >= 4,
+    category: 'family',
+    choices: [
+      {
+        text: '婉拒水果，表示这是老师应该做的',
+        result: '你婉拒了水果，跟家长聊了聊孩子在学校的近况。家长握着你的手说"遇到你是孩子的福气"，你心里暖暖的。',
+        effect: { cohesion: 1, managementExp: 1 }
+      },
+      {
+        text: '收下水果，分给办公室其他老师',
+        result: '你收下水果带回了办公室，跟大家分了。几个老师起哄"又收到学生家长的礼了"，你笑着说"这是心意"。',
+        effect: { cohesion: 1, managementExp: 0 }
+      }
+    ]
+  },
+
+  // ============= 日常小事类 =============
+  {
+    id: 'emerg_paper_note',
+    title: '传纸条',
+    description: '课间你从地上捡到一张小纸条，打开一看是两个学生在讨论"放学去不去买奶茶"，旁边还有几个小表情。',
+    condition: () => true,
+    category: 'daily',
+    choices: [
+      {
+        text: '悄悄放回去，装没看见',
+        result: '你把纸条原样放回那个学生的桌角，下节课看见他偷偷拿起来塞进口袋，冲你笑了笑。你也笑了笑。',
+        effect: { cohesion: 1 }
+      },
+      {
+        text: '上课时公开念出来，提醒大家专心',
+        result: '你上课时把纸条内容念了，班里哄堂大笑。两个学生脸涨得通红，但气氛倒是活跃了。',
+        effect: { cohesion: 2, managementExp: -1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_throat_lozenge',
+    title: '润喉糖',
+    description: '连续上了四节课，你嗓子有点哑。下节课前，课代表悄悄在你讲台上放了一盒润喉糖。',
+    condition: () => true,
+    category: 'daily',
+    choices: [
+      {
+        text: '收下，下节课前冲课代表笑一下',
+        result: '你收下润喉糖，下节课前冲课代表点了点头，对方也笑了笑。这种被学生记在心里的感觉，真好。',
+        effect: { cohesion: 2 }
+      },
+      {
+        text: '婉拒，让他专心学习',
+        result: '你跟课代表说"老师没事，你专心学习就好"，他有点不好意思地收回去了。',
+        effect: { insightExp: 1, cohesion: -1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_smart_answer',
+    title: '课堂接话茬',
+    description: '今天讲一道题的时候，孙浩宇突然插嘴说"老师，这个题其实有更简单的解法"，引来全班的笑声。',
+    condition: (s) => s.students.some(st => st.id === 12),
+    involvedStudents: [12],
+    category: 'daily',
+    choices: [
+      {
+        text: '让他上台给全班讲',
+        result: '你笑着说"那你上来给大家讲讲"，他愣了一下，扭扭捏捏上台了，还真把那个解法说清楚了。班里响起掌声。',
+        effect: { classGrades: 1, cohesion: 2, studentsApply: { mental: 2 } }
+      },
+      {
+        text: '笑着说"有想法下课来办公室说"',
+        result: '你半开玩笑地回应"有想法下课来办公室，咱们私下交流"，全班都笑了，他也不好意思地挠挠头坐下了。',
+        effect: { cohesion: 1, managementExp: 1 }
+      },
+      {
+        text: '示意他下课再说，继续讲课',
+        result: '你抬了抬手示意他下课再说，他识趣地闭嘴了，但接下来的课他明显心不在焉。',
+        effect: { classGrades: 0, studentsApply: { mental: -1 } }
+      }
+    ]
+  },
+  {
+    id: 'emerg_help_carry',
+    title: '帮忙搬作业',
+    description: '今天下午你要把一摞作业本从一楼搬到三楼办公室，路过的几个学生看见了，二话不说就接过来了。',
+    condition: (s) => s.weekIndex >= 3,
+    category: 'daily',
+    choices: [
+      {
+        text: '笑着说"谢谢啦，下节课见"',
+        result: '你笑着道了谢，看着他们把作业本搬走。这种被学生主动帮助的感觉，比任何评语都让你觉得值。',
+        effect: { cohesion: 2 }
+      },
+      {
+        text: '坚持自己搬，让他们回去上课',
+        result: '你说"不用不用，你们快回去上课"，学生这才作罢，但一路上还在回头看。',
+        effect: { cohesion: 1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_lunch_together',
+    title: '午饭邀请',
+    description: '今天中午，你拿着饭盒刚坐下，几个学生就端着饭凑过来问"老师我们能坐这儿吗"。',
+    condition: (s) => s.cohesion >= 50,
+    category: 'daily',
+    choices: [
+      {
+        text: '招手让他们坐下，边吃边聊',
+        result: '一桌人边吃边聊，从今天食堂的肉菜聊到放假想去哪儿玩。你发现，吃饭时的学生比课堂上更可爱。',
+        effect: { cohesion: 3 }
+      },
+      {
+        text: '笑着拒绝，让他们自己聊',
+        result: '你摆摆手说"你们年轻人聊吧，我听着"，几个学生只好坐到别桌去了，但临走时还在笑。',
+        effect: { cohesion: 1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_silent_student',
+    title: '角落里沉默的学生',
+    description: '你发现最近有一个学生几乎不跟任何人说话，每天都是一个人来、一个人走。',
+    condition: (s) => {
+      return s.students.some(st => {
+        const trust = s.trustMap[st.id] || 0;
+        return st.stats.mental < 50 && trust < 30;
+      });
+    },
+    category: 'psych',
+    choices: [
+      {
+        text: '找个机会自然地跟他/她搭话',
+        result: '你借着发作业的机会跟他/她聊了几句，没有直接问怎么了，只是聊了些日常。对方回了几句话，没那么拒人千里了。',
+        effect: { studentsApply: { mental: 1 } }
+      },
+      {
+        text: '先观察一段时间再决定',
+        result: '你决定先观察一段时间，不贸然接近。也许只是暂时的状态，过几天就自己好了。',
+        effect: { insightExp: 1 }
+      }
+    ]
+  },
+
+  // ============= 季节类（占位，后续按月扩展）=============
+  {
+    id: 'emerg_first_snow',
+    title: '初雪',
+    description: '今天早上推开窗，发现外面下雪了。班里学生明显心不在焉，都想出去看雪。',
+    condition: (s) => {
+      return s.weekIndex >= 13 && s.weekIndex <= 17; // 12月降温季
+    },
+    category: 'season',
+    choices: [
+      {
+        text: '让大家课间去看五分钟雪',
+        result: '你大手一挥"都出去看五分钟再回来"，教室里一阵欢呼。学生们跑下楼，在雪地里又蹦又跳。',
+        effect: { cohesion: 4, studentsApply: { mental: 2 } }
+      },
+      {
+        text: '在窗边组织大家安静地看一会儿',
+        result: '你让大家围在窗边，安静地看了五分钟雪。没人说话，但所有人脸上都有一种难以言说的柔软。',
+        effect: { cohesion: 3, studentsApply: { mental: 1 } }
+      },
+      {
+        text: '假装没看见，让他们专心上课',
+        result: '你压下心里"让他们去看看吧"的念头，决定还是正常上课。下课的时候，雪已经停了。',
+        effect: { cohesion: -1, studentsApply: { mental: -1 } }
+      }
+    ]
+  },
+  {
+    id: 'emerg_spring_warm',
+    title: '春困',
+    description: '进入三月，春天来了，但学生反而更困了。下午第一节课，趴倒了一大片。',
+    condition: (s) => s.weekIndex >= 22 && s.weekIndex <= 26,
+    category: 'season',
+    choices: [
+      {
+        text: '让大家站起来读五分钟',
+        result: '你让大家集体站起来大声读书五分钟。读完之后，虽然还有几个打哈欠的，但精神明显好多了。',
+        effect: { cohesion: 1, classGrades: 1 }
+      },
+      {
+        text: '开个窗，让大家吹吹风',
+        result: '你把窗户都打开了，凉风一吹，学生们眯着眼伸了个懒腰，精神稍微振作了一些。',
+        effect: { studentsApply: { mental: 1 } }
+      }
+    ]
+  },
+
+  // ============= 教学/学习相关 =============
+  {
+    id: 'emerg_exam_breakthrough',
+    title: '学生的突破',
+    description: '今天有个学生拿着试卷来办公室，兴奋地说"老师我及格了！这是我高中第一次及格！"',
+    condition: (s) => {
+      return s.students.some(st => st.stats.grades < 50 && (s.trustMap[st.id] || 0) >= 30);
+    },
+    category: 'study',
+    choices: [
+      {
+        text: '真心恭喜，鼓励他/她继续保持',
+        result: '你认真地说"你付出了多少努力，我都看在眼里。这个成绩你值得。"学生红着眼眶说"老师我会的"。',
+        effect: { studentsApply: { grades: 1, mental: 3 } }
+      },
+      {
+        text: '提醒这只是开始，不能松懈',
+        result: '你点头说"不错，但下次要争取更高分"。学生点头说"老师我知道了"，表情有点复杂地走了。',
+        effect: { studentsApply: { grades: 1 } }
+      }
+    ]
+  },
+  {
+    id: 'emerg_class_dirt',
+    title: '教室脏乱',
+    description: '今天你巡班的时候发现教室地上全是废纸屑，垃圾桶倒了没人扶。',
+    condition: (s) => s.cohesion < 50,
+    category: 'discipline',
+    choices: [
+      {
+        text: '停下课，亲自带大家打扫',
+        result: '你把课停下，拿起扫帚开始扫地。学生们愣了一下，纷纷起身帮忙。十分钟后，教室焕然一新。',
+        effect: { cohesion: 3, daysSinceDiscipline: 0 }
+      },
+      {
+        text: '批评今天的值日生',
+        result: '你批评了今天的值日生，让他们重做一遍。值日生低着头不说话，其他人也都默默低下了头。',
+        effect: { managementExp: 1, cohesion: -1, daysSinceDiscipline: 0 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_lost_textbook',
+    title: '找不到的课本',
+    description: '上课前有个学生说课本找不到了，急得快哭了，说这本是借来的，要赔钱。',
+    condition: () => true,
+    category: 'daily',
+    // 随机指定一名涉及学生，效果只作用于该学生
+    randomStudent: true,
+    choices: [
+      {
+        text: '陪他在教室找',
+        // 结果不确定：约 70% 找到，30% 没找到
+        resolve: () => Math.random() < 0.7
+          ? {
+              result: '你帮他一起找，最后在桌洞深处找到了。学生长舒一口气，红着脸说"老师对不起"。',
+              effect: { studentMental: 2 }
+            }
+          : {
+              result: '你们把教室翻了一圈——讲台、图书角、后排储物柜都看了，没有。学生站在座位旁边，手攥着校服下摆，小声说："老师，要不……我先跟同桌合看吧。"你点点头，说明天陪他去图书馆再问一问。',
+              effect: { studentMental: -2 }
+            }
+      },
+      {
+        text: '借他一本备用课本',
+        result: '你说"没事，老师这儿有本备用的，你先用着"。他接过课本，轻声说"谢谢老师"。',
+        effect: { studentMental: 1 }
+      }
+    ]
+  },
+  // ============= 课堂日常类（从旧版课堂事件迁移）=============
+  {
+    id: 'emerg_class_sleep',
+    title: '后排有人睡着了',
+    description: '晚自习你在班里坐班，余光瞥见张昊天趴在桌上，眼睛闭着，嘴角还挂着丝口水。',
+    condition: (s) => s.students.some(st => st.id === 10),
+    involvedStudents: [10],
+    category: 'daily',
+    choices: [
+      {
+        text: '走过去敲敲他桌子',
+        result: '你走过去敲了敲桌子，张昊天猛地抬头，一脸懵。周围有人偷笑。他揉了揉眼睛，强打精神坐直了。',
+        effect: { trust: { 10: 1 }, studentMental: -1 }
+      },
+      {
+        text: '不动声色，让他睡一会儿',
+        result: '你假装没看见。张昊天睡了大半节晚自习，下课时才被陈浩然推醒。',
+        effect: { classGrades: -1 }
+      },
+      {
+        text: '叫他起来回答问题',
+        result: '"张昊天，这道题你来说。"他迷迷糊糊站起来，看了半天黑板，一个字说不出。你让他先坐下醒醒神。',
+        effect: { trust: { 10: -1 }, studentMental: -2 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_class_confused',
+    title: '这道题没人懂',
+    description: '批改作业时你发现，最后一道大题全班有一半人空着或写错了。赵一鸣的本子上画了好几个问号。',
+    condition: () => true,
+    involvedStudents: [6],
+    category: 'study',
+    choices: [
+      {
+        text: '明天上课专门再讲一遍，换个思路',
+        result: '你重新理了一遍思路，从最基础的地方讲起。这次有几个人点头了，赵一鸣也开始动笔。虽然多花了十分钟，但你觉得值。',
+        effect: { classGrades: 2, teachingExp: 2 }
+      },
+      {
+        text: '让不懂的下课来办公室问',
+        result: '"不懂的来办公室问我。"下课铃响后，赵一鸣犹豫了一下，还是抱着本子上来了。',
+        effect: { classGrades: 1, trust: { 6: 2 } }
+      },
+      {
+        text: '点赵一鸣起来说说卡在哪了',
+        result: '你点了赵一鸣，他站起来支支吾吾说不清楚。你叹了口气，让另一个同学讲了一遍。',
+        effect: { trust: { 6: -2 }, studentMental: -3 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_good_question',
+    title: '有人问了个好问题',
+    description: '课间周子轩拿着练习册来找你："老师，如果换个条件呢？"他问的角度很刁钻，但确实有道理。',
+    condition: (s) => s.students.some(st => st.id === 4),
+    involvedStudents: [4],
+    category: 'study',
+    choices: [
+      {
+        text: '当场给他展开讲',
+        result: '你顺着他的思路往下推，旁边几个围过来听的同学也听入神了。虽然超纲了几分钟，但你能感觉到有些人眼睛亮了。',
+        effect: { classGrades: 1, teachingExp: 2, trust: { 4: 3 }, studentMental: 2 }
+      },
+      {
+        text: '说高考不考，不用深究',
+        result: '"这个高考不考，不用深究。"周子轩撇了撇嘴，转身走了。后来你注意到他那节课没再抬头。',
+        effect: { trust: { 4: -2 }, studentMental: -2 }
+      },
+      {
+        text: '让他课后思考，下次讨论',
+        result: '"这个问题很好，你先想想，下次咱们讨论。"周子轩似乎挺满意，回去后还在草稿纸上画。',
+        effect: { trust: { 4: 2 }, classGrades: 1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_distracted',
+    title: '有人走神了',
+    description: '晚自习你在班里走动，发现沈知夏盯着窗外发呆，练习册摊开但半天没翻页。你叫了她一声，她像被吓到一样回过神。',
+    condition: (s) => s.students.some(st => st.id === 5),
+    involvedStudents: [5],
+    category: 'daily',
+    choices: [
+      {
+        text: '轻声提醒她集中注意力',
+        result: '"沈知夏，回神了。"她脸一红，赶紧坐直。你注意到她练习册上写了几行不像解题过程的字，她迅速遮住了。',
+        effect: { trust: { 5: 1 }, studentMental: -1 }
+      },
+      {
+        text: '问她是不是有什么心事',
+        result: '她站起来，茫然地看了看你，摇了摇头又低下头。你让她坐下，她一直沉默到晚自习结束。',
+        effect: { trust: { 5: -2 }, studentMental: -3 }
+      },
+      {
+        text: '没管她，继续走',
+        result: '你没打断她。沈知夏又发了一会儿呆，才慢慢把注意力拉回来。',
+        effect: { classGrades: -1 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_class_yawn',
+    title: '一片哈欠声',
+    description: '下午第一节课，你经过教室门口，里面哈欠声此起彼伏。陈浩然撑着下巴在钓鱼，孙浩宇在偷偷掐自己提神。',
+    condition: () => true,
+    involvedStudents: [2, 12],
+    category: 'daily',
+    choices: [
+      {
+        text: '进去讲了个段子提提神',
+        result: '你靠在门框上讲了个跟数学有关的冷笑话。几个人笑了，气氛活络了些。"行了，精神了吧？继续。"',
+        effect: { cohesion: 2, studentMental: 3 }
+      },
+      {
+        text: '让大家站起来活动一分钟',
+        result: '"都站起来，伸个懒腰。"教室里一阵椅子响。活动完坐下，状态好了不少。',
+        effect: { classGrades: 1, studentMental: 2 }
+      },
+      {
+        text: '拍门提醒他们精神点',
+        result: '你拍了拍门："精神点！这道题高考必考。"几个人哆嗦了一下，但没过多久又蔫了。',
+        effect: { studentMental: -2 }
+      }
+    ]
+  },
+  {
+    id: 'emerg_chen_haoran_wrist',
+    title: '陈浩然的护腕',
+    description: '陈浩然手腕上缠着运动护腕，写作业的时候不太方便，但他一直在认真写。你注意到他额头上有汗，像是刚训练完赶过来的。',
+    condition: (s) => s.students.some(st => st.id === 2),
+    involvedStudents: [2],
+    category: 'daily',
+    choices: [
+      {
+        text: '下课问他手腕怎么了',
+        result: '下课你叫住他，他挠头说训练时扭了一下，没事。你让他注意点，他嘿嘿笑了，说"谢谢老师"。',
+        effect: { trust: { 2: 3 }, studentMental: 2 }
+      },
+      {
+        text: '没提，但讲题时特意放慢了些',
+        result: '你没说什么，但讲题的时候特意放慢了些，多给了点记笔记的时间。陈浩然抬头看了你一眼。',
+        effect: { classGrades: 1, trust: { 2: 1 } }
+      }
+    ]
+  },
+  {
+    id: 'emerg_lin_mobai_fast',
+    title: '学霸已经做完了',
+    description: '你布置了一套课堂练习，其他人还在埋头算，林墨白已经放下笔，安静地坐着看你。她的本子上写满了工整的过程。',
+    condition: (s) => s.students.some(st => st.id === 1),
+    involvedStudents: [1],
+    category: 'study',
+    choices: [
+      {
+        text: '给她一道更难的题',
+        result: '你在练习册角落写了道拓展题，朝林墨白抬了抬下巴。她眼睛亮了一下，开始动笔。',
+        effect: { trust: { 1: 2 }, teachingExp: 1 }
+      },
+      {
+        text: '让她帮忙看看旁边的同学',
+        result: '你让林墨白看看何梦瑶有没有卡住。她犹豫了一下，还是凑过去了。',
+        effect: { trust: { 1: 1, 11: 1 }, cohesion: 1 }
+      },
+      {
+        text: '不管，等其他人做完',
+        result: '林墨白安静地等着，拿出其他科目的卷子开始看。',
+        effect: {}
+      }
+    ]
+  },
+  {
+    id: 'emerg_zhou_zixuan_draw',
+    title: '草稿纸上的游戏',
+    description: '晚自习你走下讲台走动，路过周子轩时发现他草稿纸上画的不是解题过程，而是一些像素风格的小人，像是在设计什么游戏。',
+    condition: (s) => s.students.some(st => st.id === 4),
+    involvedStudents: [4],
+    category: 'daily',
+    choices: [
+      {
+        text: '敲敲桌子，指了指题目',
+        result: '你敲了下他桌子，点了点练习册。他赶紧把草稿纸翻了一面，开始算题。',
+        effect: { trust: { 4: 1 } }
+      },
+      {
+        text: '没收草稿纸',
+        result: '你把草稿纸抽走了。周子轩张了张嘴，没说什么。下课后他也没来要。',
+        effect: { trust: { 4: -3 }, studentMental: -3 }
+      },
+      {
+        text: '看了一眼，没说什么',
+        result: '你扫了一眼，画得还挺有意思。你没管，继续走。周子轩愣了一下，赶紧翻页开始做题。',
+        effect: { trust: { 4: 2 } }
+      }
+    ]
+  },
+
+  {
+    id: 'emerg_class_reunion_request',
+    title: '毕业后的约定',
+    description: '你无意间听到几个学生在讨论"高考完大家一定要回来看老师"，有人起哄说"老师你别哭啊"。',
+    condition: (s) => s.weekIndex >= 30,
+    category: 'daily',
+    choices: [
+      {
+        text: '假装没听见，转身擦了一下眼角',
+        result: '你假装没听见，但转身的时候忍不住擦了一下眼角。这帮孩子，原来已经把你放在心里了。',
+        effect: { cohesion: 2, mental: 5 }
+      },
+      {
+        text: '走进去跟他们聊起来',
+        result: '你走进去跟他们打趣"老师才不会哭呢"，几个学生起哄说"到时候看"。笑声在走廊里回荡。',
+        effect: { cohesion: 3, mental: 3 }
+      }
+    ]
+  }
+];
+
+// 概率修正规则（按周结算时叠加）
+export const emergencyTriggers = {
+  baseChance: 0.20,           // 基础概率
+  cohesionLow: 0.10,          // cohesion < 30 +10%
+  mentalHealthLow: 0.10,      // avgMentalHealth < 30 +10%
+  examPreWeek: 0.15,          // 考试周前一周 +15%
+  twoWeeksNoEvent: 0.15,      // 连续2周无突发事件 +15%
+  forceOnWeek1: true,         // W1 强制触发1个
+  skipOnVacation: true,       // 寒假周不触发
+  skipOnGaokao: true          // 高考周不触发
+};
+
+export default emergencyEvents;
