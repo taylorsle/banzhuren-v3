@@ -25,6 +25,32 @@ function _uid(prefix) {
 
 // storyLog 最大条目数，超出后保留最新的条目，防止长时间游戏卡顿
 const MAX_STORY_LOG = 300;
+
+function _applyDeepTalkEffect(state, studentId, effect) {
+  let ns = state;
+  if (!effect) return ns;
+  if (effect.trust) {
+    const tm = { ...(ns.trustMap || {}) };
+    Object.keys(effect.trust).forEach(sid => {
+      const id = parseInt(sid);
+      const maxTrust = getTrustMax(id);
+      tm[id] = Math.max(0, Math.min(maxTrust, (tm[id] || 0) + effect.trust[sid]));
+    });
+    ns = { ...ns, trustMap: tm };
+  }
+  if (effect.studentMental !== undefined) {
+    ns = {
+      ...ns,
+      students: ns.students.map(s => s.id !== studentId ? s : {
+        ...s, stats: { ...s.stats, mental: Math.max(0, Math.min(100, s.stats.mental + effect.studentMental)) }
+      })
+    };
+  }
+  if (effect.classGrades !== undefined) {
+    ns = { ...ns, classGrades: Math.max(0, Math.min(100, (ns.classGrades || 65) + effect.classGrades)) };
+  }
+  return ns;
+}
 function _trimLog(log) {
   if (log.length > MAX_STORY_LOG) {
     return log.slice(log.length - MAX_STORY_LOG);
@@ -422,7 +448,7 @@ function _collectWeekWarnings(state, fields) {
 }
 
 // 突发事件触发判定 + 事件选取
-function _shouldTriggerEmergency(state) {
+function _shouldTriggerEmergency(state, settledWeek) {
   const trig = GameData.emergencyTriggers;
   if (!trig) return null;
 
@@ -433,8 +459,13 @@ function _shouldTriggerEmergency(state) {
   // 寒假周/高考周不触发
   const vacationWeeks = [20, 21];
   const gaokaoWeek = 40;
-  if ((trig.skipOnVacation && vacationWeeks.includes(state.weekIndex)) ||
-      (trig.skipOnGaokao && state.weekIndex === gaokaoWeek)) {
+  if ((trig.skipOnVacation && vacationWeeks.includes(settledWeek)) ||
+      (trig.skipOnGaokao && settledWeek === gaokaoWeek)) {
+    return null;
+  }
+
+  // 冷却：近2周内触发过突发事件，不再触发
+  if ((state.weeksSinceLastEmergency || 99) < 2) {
     return null;
   }
 
@@ -444,12 +475,24 @@ function _shouldTriggerEmergency(state) {
   if (fields.cohesion < 30) chance += trig.cohesionLow;
   if (fields.avgMentalHealth < 30) chance += trig.mentalHealthLow;
   const examPreWeeks = [3, 8, 13, 18, 25, 30, 35, 39];
-  if (examPreWeeks.includes(state.weekIndex)) chance += trig.examPreWeek;
-  // 连续 2 周无突发事件
-  if (!state.lastWeekHadEmergency) {
-    // 上一周没触发 → 这一周 +15%（简化处理：连续判定改为"只要上 1 周没触发就给加成"）
-    chance += trig.twoWeeksNoEvent;
+  if (examPreWeeks.includes(settledWeek)) chance += trig.examPreWeek;
+
+  // 连续无突发事件：从第3周起每周+3%，上限12%
+  const dryWeeks = state.weeksSinceLastEmergency || 0;
+  if (dryWeeks >= 3) {
+    chance += Math.min(trig.weeksWithoutEventBonus * (dryWeeks - 2), 0.12);
   }
+
+  // 当周有固定周事件（周叙事/链式/约定），降低概率避免内容堆叠
+  const weekEvents = GameData.weekEvents || {};
+  const chainTriggerWeeks = [3, 5]; // 链式事件触发周
+  const pactTriggerWeeks = [2];     // 约定请求周
+  if (trig.hasWeekEventPenalty &&
+      (weekEvents[settledWeek] || chainTriggerWeeks.includes(settledWeek) || pactTriggerWeeks.includes(settledWeek))) {
+    chance -= trig.hasWeekEventPenalty;
+  }
+
+  chance = Math.max(0, chance);
 
   if (Math.random() < chance) {
     return { reason: 'probability', chance };
@@ -649,8 +692,10 @@ export default {
       // 上周班级状态快照（用于周剧情生成的变化方向检测）
       // 字段：{ cohesion, classGrades, avgMentalHealth, studyEnthusiasm, disciplineLevel, avgTrust }
       lastWeekFields: null,
-      // 上周是否触发了突发事件（用于"连续2周无事件 +15%"规则）
+      // 上周是否触发了突发事件（用于冷却）
       lastWeekHadEmergency: false,
+      // 连续多少周没有突发事件（用于递增概率）
+      weeksSinceLastEmergency: 0,
       // 上周是否触发了季节事件 / 天气事件（防连续触发）
       lastWeekHadSeasonalEvent: false,
       lastWeekHadWeatherEvent: false,
@@ -678,7 +723,14 @@ export default {
       activePacts: [],           // 活跃约定列表
       reviewingPactId: null,     // 当前正在后续事件中处理的约定ID
       pendingPactEvent: null,    // 考试后待触发的约定后续事件
-      chainStates: []            // 链式持续交互事件状态
+      chainStates: [],           // 链式持续交互事件状态
+      pendingAftermaths: [],     // 突发事件余波（几周后在周叙事中触发）
+      // 已发现的秘密：{ studentId: [secretKey, ...] } 由链式/紧急事件的 discoverSecret 效果写入
+      discoveredSecrets: {},
+      // 深度对话中产生的全局 flag（影响后续链式事件）
+      deepTalkFlags: {},
+      // 已聊完的深度对话：{ studentId: [secretKey, ...] }
+      completedDeepTalks: {},
     };
   },
 
@@ -694,6 +746,202 @@ export default {
 
   // 周结算：每周结束时按 10 步流程执行
   // 返回处理后的状态
+
+
+  // ============ 深度对话（多轮谈心） ============
+  startDeepTalk(state, secretKey) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+    if (state.talkState.step !== 'topics') return state;
+
+    const talk = TalkData.getDeepTalk ? TalkData.getDeepTalk(secretKey) : (TalkData.deepTalks && TalkData.deepTalks[secretKey]);
+    if (!talk || !talk.dialog || !talk.dialog[0]) return state;
+
+    const firstRound = talk.dialog[0];
+    return {
+      ...state,
+      talkState: {
+        ...state.talkState,
+        step: 'deep_talk',
+        currentTopic: 'deep_' + secretKey,
+        deepTalk: {
+          secretKey: secretKey,
+          dialogIndex: 0,
+          branchFlags: {},
+          currentRound: firstRound,
+          history: [],
+          endNarrator: null
+        }
+      }
+    };
+  },
+
+  advanceDeepTalk(state, optionIndex) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+    if (state.talkState.step !== 'deep_talk') return state;
+
+    const dt = state.talkState.deepTalk;
+    if (!dt || !dt.currentRound) return state;
+    const options = dt.currentRound.options || [];
+    if (optionIndex < 0 || optionIndex >= options.length) return state;
+
+    const chosen = options[optionIndex];
+    let ns = { ...state };
+
+    // 1. 应用本选项效果（trust / studentMental / classGrades，单次 ≤±5）
+    ns = _applyDeepTalkEffect(ns, ns.talkState.studentId, chosen.effect);
+
+    // 2. 记录分支 flag（影响后续轮次的 condition）
+    let branchFlags = { ...dt.branchFlags };
+    if (chosen.flag) branchFlags[chosen.flag] = true;
+
+    // 3. 记录全局 flag（影响后续链式事件，如 promised_to_show）
+    let deepTalkFlags = { ...(ns.deepTalkFlags || {}) };
+    if (chosen.setFlag) {
+      const sid = ns.talkState.studentId;
+      const arr = Array.isArray(deepTalkFlags[sid]) ? [...deepTalkFlags[sid]] : [];
+      if (!arr.includes(chosen.setFlag)) arr.push(chosen.setFlag);
+      deepTalkFlags[sid] = arr;
+    }
+
+    // 4. 追加对话历史（学生台词 + 旁白 + 玩家选择）
+    const student = ns.students.find(s => s.id === ns.talkState.studentId);
+    const sname = student ? student.name : '学生';
+    const history = [...dt.history,
+      { type: 'student', text: dt.currentRound.student },
+      ...(dt.currentRound.narrator ? [{ type: 'narrator', text: dt.currentRound.narrator }] : []),
+      { type: 'self', speaker: '你', text: chosen.text }
+    ];
+
+    // 5. 判断是否结束（next === -1）
+    if (chosen.next === -1) {
+      return {
+        ...ns,
+        deepTalkFlags,
+        talkState: {
+          ...ns.talkState,
+          step: 'deep_closing',
+          deepTalk: {
+            ...dt,
+            branchFlags,
+            history,
+            endNarrator: chosen.endNarrator || '谈话结束了。'
+          }
+        }
+      };
+    }
+
+    // 6. 跳到下一轮
+    const talk = TalkData.deepTalks && TalkData.deepTalks[dt.secretKey];
+    const nextRound = talk && talk.dialog[chosen.next];
+    if (!nextRound) {
+      // 兜底：目标轮次不存在则结束
+      return {
+        ...ns,
+        deepTalkFlags,
+        talkState: {
+          ...ns.talkState,
+          step: 'deep_closing',
+          deepTalk: { ...dt, branchFlags, history, endNarrator: chosen.endNarrator || '谈话结束了。' }
+        }
+      };
+    }
+
+    return {
+      ...ns,
+      deepTalkFlags,
+      talkState: {
+        ...ns.talkState,
+        deepTalk: {
+          ...dt,
+          dialogIndex: chosen.next,
+          branchFlags,
+          currentRound: nextRound,
+          history
+        }
+      }
+    };
+  },
+
+  endDeepTalk(state) {
+    if (state.phase !== 'talk' || !state.talkState) return state;
+    if (state.talkState.step !== 'deep_closing') return state;
+
+    const { studentId, currentTopic, deepTalk } = state.talkState;
+    let newState = { ...state };
+    const secretKey = deepTalk ? deepTalk.secretKey : null;
+
+    // 互动次数 +1
+    const cur = newState.studentInteractions[studentId] || 0;
+    newState.studentInteractions = { ...newState.studentInteractions, [studentId]: cur + 1 };
+
+    // 写入谈心历史
+    const absDay = newState.absoluteDay || newState.day;
+    if (!newState.talkHistory) newState.talkHistory = {};
+    if (!newState.talkHistory[studentId]) {
+      newState.talkHistory[studentId] = { _meta: { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 } };
+    }
+    if (!newState.talkHistory[studentId]._meta) {
+      newState.talkHistory[studentId]._meta = { totalTalks: 0, lastTalkDay: null, lastTalkTopicId: null, evolvedTopics: [], pathTalkCount: 0 };
+    }
+    const meta = newState.talkHistory[studentId]._meta;
+    meta.totalTalks++;
+    meta.lastTalkDay = absDay;
+    meta.lastTalkTopicId = currentTopic;
+    if (currentTopic) {
+      if (!newState.talkHistory[studentId][currentTopic]) {
+        newState.talkHistory[studentId][currentTopic] = { timesExplored: 0, lastExploredDay: null, deepestResponseIndex: -1, evolvedTo: null, pathLinked: false };
+      }
+      newState.talkHistory[studentId][currentTopic].timesExplored++;
+      newState.talkHistory[studentId][currentTopic].lastExploredDay = absDay;
+    }
+
+    // 标记该深度对话已完成（从谈心列表移除，onceOnly:false 可由后续剧情再解锁）
+    if (secretKey) {
+      const comp = { ...(newState.completedDeepTalks || {}) };
+      const arr = Array.isArray(comp[studentId]) ? [...comp[studentId]] : [];
+      if (!arr.includes(secretKey)) arr.push(secretKey);
+      comp[studentId] = arr;
+      newState.completedDeepTalks = comp;
+    }
+
+    // 洞察经验 +1
+    newState.insightExp = (newState.insightExp || 0) + 1;
+    if (newState.insightExp >= 45) {
+      newState.insightExp -= 45;
+      newState.insight = Math.min(10, newState.insight + 1);
+      newState.storyLog = _trimLog([...newState.storyLog, {
+        id: _uid('insight_up'),
+        type: 'system',
+        text: '【洞察能力提升】与学生的深入交流让你更善于察觉他们内心的波动。'
+      }]);
+    }
+
+    // 谈心记录写入主对话日志
+    const student = newState.students.find(s => s.id === studentId);
+    const sname = student ? student.name : '学生';
+    const logEntries = [{ id: _uid('deep_talk_start'), type: 'system', text: `【深度谈心】与${sname}深入聊了聊。` }];
+    if (deepTalk && deepTalk.history) {
+      deepTalk.history.forEach(h => {
+        logEntries.push({
+          id: _uid('deep_talk_hist'),
+          type: h.type === 'self' ? 'dialogue' : (h.type === 'student' ? 'dialogue' : 'narrator'),
+          speaker: h.type === 'self' ? '你' : (h.type === 'student' ? sname : null),
+          speakerType: h.type === 'self' ? 'self' : (h.type === 'student' ? 'student' : null),
+          text: h.text
+        });
+      });
+    }
+    if (deepTalk && deepTalk.endNarrator) {
+      logEntries.push({ id: _uid('deep_talk_end'), type: 'narrator', text: deepTalk.endNarrator });
+    }
+    newState.storyLog = _trimLog([...newState.storyLog, ...logEntries]);
+
+    // 谈心结束，回到游戏
+    newState.phase = 'playing';
+    newState.talkState = null;
+    return newState;
+  },
+
   advanceWeek(state) {
     let newState = { ...state };
 
@@ -867,6 +1115,30 @@ export default {
       }
     }
 
+
+    // 5c3c. 突发事件余波（几周前的突发事件产生后续）
+    const dueAftermaths = (newState.pendingAftermaths || []).filter(am => am.triggerWeek === settledWeek);
+    if (dueAftermaths.length > 0) {
+      newState.pendingAftermaths = (newState.pendingAftermaths || []).filter(am => am.triggerWeek !== settledWeek);
+      dueAftermaths.forEach(am => {
+        if (am.segs) {
+          am.segs.forEach(seg => {
+            narration.push({ kind: 'story', id: _uid('am_seg'), ...seg });
+          });
+        } else if (am.text) {
+          narration.push({ kind: 'story', id: _uid('am_text'), type: 'narrator', text: am.text });
+        }
+        if (am.choice) {
+          narration.push({
+            kind: 'choice', id: _uid('am_choice'),
+            prompt: am.choice.prompt || '你怎么处理？',
+            options: am.choice.options,
+            involvedStudents: am.involvedStudents || null
+          });
+        }
+      });
+    }
+
     // 5c4. 负面事件池接线：长期不管纪律且凝聚力偏低时，从负面事件池抽取事件压入叙事队列
     if ((newState.daysSinceDiscipline || 0) >= 5 && (newState.cohesion || 50) < 60) {
       const negCandidates = [];
@@ -971,7 +1243,7 @@ export default {
     }
 
     // 步骤 6：突发事件判定（延后到叙事播完后弹出 EventModal）
-    const emergencyDecision = _shouldTriggerEmergency(newState);
+    const emergencyDecision = _shouldTriggerEmergency(newState, settledWeek);
     let hadEmergency = false;
     let pendingEvent = null;
     if (emergencyDecision) {
@@ -988,6 +1260,7 @@ export default {
       }
     }
     newState.lastWeekHadEmergency = hadEmergency;
+    newState.weeksSinceLastEmergency = hadEmergency ? 0 : (state.weeksSinceLastEmergency || 0) + 1;
 
     // 步骤 7：考试检查（延后到叙事播完后弹出考试结算）
     const examInfo = this.getExamScheduleForWeek(settledWeek);
@@ -2573,6 +2846,32 @@ export default {
       newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), state.currentEvent.involvedStudents || []];
     }
 
+
+    // 突发事件余波：选择后记录，几周后在周叙事中触发后续
+    if (choice.aftermath) {
+      const am = choice.aftermath;
+      const triggerWeek = (newState.weekIndex || 1) + (am.weeksLater || 2);
+      const entry = {
+        id: _uid('aftermath'),
+        triggerWeek,
+        sourceEvent: state.currentEvent.id,
+        sourceChoice: choice.text
+      };
+      if (am.text) {
+        entry.text = am.text;
+      }
+      if (am.segs) {
+        entry.segs = am.segs;
+      }
+      if (am.choice) {
+        entry.choice = am.choice;
+      }
+      if (am.involvedStudents) {
+        entry.involvedStudents = am.involvedStudents;
+      }
+      newState.pendingAftermaths = [...(newState.pendingAftermaths || []), entry];
+    }
+
     // 事件中涉及的学生增加互动次数，同步解锁信息
     if (state.currentEvent.involvedStudents && state.currentEvent.involvedStudents.length > 0) {
       const newInteractions = { ...newState.studentInteractions };
@@ -2715,7 +3014,7 @@ export default {
       4: { tier: 'C', mentalDelta: 0, reaction: '周子轩嘴角上扬，小声说了一句"又来画饼了"。' },
       5: { tier: 'B', duration: 3, mentalDelta: 3, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '沈知夏听得很入神——"自己的路"这几个字让她想到了自己的文学梦，眼眶微红。' },
       6: { tier: 'A', duration: 5, mentalDelta: 3, gradeBoostPerDay: 2, comedownPenalty: 3, reaction: '赵一鸣若有所思。也许"自己的节奏"这句话比"拼命冲刺"更适合他。' },
-      7: { tier: 'C', mentalDelta: 0, reaction: '黄诗琪翻了翻手机，出国的事已经安排好了，"自己的路"对她来说是个伪命题。' },
+      7: { tier: 'C', mentalDelta: 0, reaction: '黄诗琪面无表情地转着笔，出国的事已经安排好了，"自己的路"对她来说是个伪命题。' },
       8: { tier: 'A', duration: 5, mentalDelta: 2, gradeBoostPerDay: 2, comedownPenalty: 5, reaction: '王博文听得很认真。他第一次觉得"没有目标"也许不是什么丢人的事。' },
       9: { tier: 'B', duration: 2, mentalDelta: 2, gradeBoostPerDay: 1, comedownPenalty: 0, reaction: '刘诗雨的眼泪又落了下来，但这次不是因为压力——"不必和别人比"让她如释重负。' },
       10: { tier: 'C', mentalDelta: 0, reaction: '张昊天觉得这种论调太软弱了。在他看来，不拼就是认输。' },
@@ -3274,11 +3573,11 @@ export default {
     const lastExam = state.examHistory && state.examHistory[state.examHistory.length - 1];
     if (lastExam && lastExam.rankings) {
       const lastRankMap = {};
-      lastExam.rankings.forEach(r => { lastRankMap[r.id] = r.classRank; });
+      lastExam.rankings.forEach(r => { lastRankMap[r.id] = r.gradeRank; });
       results.forEach(r => {
         const prev = lastRankMap[r.id];
         if (prev != null) {
-          r.rankChange = prev - r.classRank; // 正数=进步，负数=退步
+          r.rankChange = prev - r.gradeRank; // 正数=进步，负数=退步（按年级排名）
         } else {
           r.rankChange = null;
         }

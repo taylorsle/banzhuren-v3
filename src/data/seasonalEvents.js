@@ -15,7 +15,7 @@ export const seasonalEvents = [
     season: 'autumn',
     weather: false,
     condition: (s) => s.weekIndex >= 3 && s.weekIndex <= 10 && !s.lastWeekHadSeasonalEvent,
-    description: '九月中下旬，下午第一节课。走进教室，一半人在揉眼睛，有人头一点一点的，同桌用胳膊肘碰他才猛地抬起头。后排几个男生干脆趴着，叫起来的时候一脸懵。\n\n窗外阳光正好，暖洋洋地照在靠窗那排，像专门催人睡觉的。',
+    description: '下午第一节课。走进教室，一半人在揉眼睛，有人头一点一点的，同桌用胳膊肘碰他才猛地抬起头。后排几个男生干脆趴着，叫起来的时候一脸懵。\n\n窗外阳光正好，暖洋洋地照在靠窗那排，像专门催人睡觉的。',
     involvedStudents: [],
     choices: [
       {
@@ -145,7 +145,7 @@ export const seasonalEvents = [
     season: 'spring',
     weather: true,
     condition: (s) => s.weekIndex >= 27 && s.weekIndex <= 32 && !s.lastWeekHadWeatherEvent,
-    description: '四月底，柳絮梧桐絮满天飞。有人不停打喷嚏、揉眼睛，戴口罩上课的人一下多了好几个。\n\n敢不开窗空气又闷又热，开了窗过敏的更难受，靠窗的同学把校服蒙在头上挡絮。',
+    description: '这几天柳絮梧桐絮满天飞。有人不停打喷嚏、揉眼睛，戴口罩上课的人一下多了好几个。\n\n不开窗空气又闷又热，开了窗过敏的更难受，靠窗的同学把校服蒙在头上挡絮。',
     randomStudent: true,
     choices: [
       {
@@ -171,7 +171,7 @@ export const seasonalEvents = [
     season: 'summer',
     weather: true,
     condition: (s) => s.weekIndex >= 36 && s.weekIndex <= 39 && !s.lastWeekHadWeatherEvent,
-    description: '六月的风扇呼呼转着还是热。有人把课本折起来当扇子扇，额头出汗，试卷边角被汗浸湿。\n\n有人不停喝水，一节课去两三次厕所，回来的时候脸红红的。',
+    description: '风扇呼呼转着还是热。有人把课本折起来当扇子扇，额头出汗，试卷边角被汗浸湿。\n\n有人不停喝水，一节课去两三次厕所，回来的时候脸红红的。',
     involvedStudents: [],
     choices: [
       {

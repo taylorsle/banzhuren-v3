@@ -1,6 +1,7 @@
 // 谈心系统数据 - 每个学生的独特对话
 // 每个学生有多个开场（根据好感度/心理状态变化），多个话题选项，每个选项有独特回应和效果
 import GameData from './gameData.js'
+import deepTalksData from './deepTalksData.js'
 
 // 学生对话数据
 export default {
@@ -115,12 +116,34 @@ export default {
   // 动态获取可用话题列表 (v3: 支持路径话题 + 演进)
   // 参数：studentId, trust, insightLevel, unlockLevel, studentTags, recentEvents, day, talkHistory, developmentPath, absoluteDay
   getAvailableTopics(options) {
-    const { studentId, trust, insightLevel, unlockLevel, studentTags, recentEvents, day, talkHistory, developmentPath, absoluteDay } = options;
+    const { studentId, trust, insightLevel, unlockLevel, studentTags, recentEvents, day, talkHistory, developmentPath, absoluteDay, discoveredSecrets, completedDeepTalks } = options;
     const topics = [];
     const studentData = this.students[studentId];
     if (!studentData) return topics;
     const devPath = developmentPath || { path: 'undecided', stage: 'exploring', pathTalkCount: 0, leaningPath: null, exploredPaths: [] };
     const tHist = talkHistory || {};
+
+    // ===== 深度对话话题注入（发现秘密后，谈心列表出现专属深度话题）=====
+    // discoveredSecrets: { studentId: [secretKey, ...] }；completedDeepTalks: { studentId: [secretKey,...] }
+    const discSecrets = discoveredSecrets || {};
+    const doneTalks = completedDeepTalks || {};
+    const mySecrets = Array.isArray(discSecrets[studentId]) ? discSecrets[studentId] : [];
+    const myDone = Array.isArray(doneTalks[studentId]) ? doneTalks[studentId] : [];
+    mySecrets.forEach(secretKey => {
+      // 已聊完的不再显示（onceOnly:false 的可由后续剧情再次解锁，届时会从 completedDeepTalks 移除）
+      if (myDone.includes(secretKey)) return;
+      const talk = deepTalksData[secretKey];
+      if (!talk) return;
+      // 校验 prerequisite 一致（防止脏数据）
+      if (talk.prerequisite && talk.prerequisite.discoveredSecret !== secretKey) return;
+      topics.push({
+        id: 'deep_' + secretKey,
+        name: talk.triggerText || talk.title || '关于上次的事……',
+        type: 'deep',
+        secretKey: secretKey,
+        locked: false
+      });
+    });
 
     // 基础话题（前 2 天只显示最基础的 3 个）
     const baseTopicIds = day <= 2
@@ -3022,5 +3045,15 @@ export default {
     if (effect.trust > 5) return studentData.closings.positive;
     if (effect.trust < -3) return studentData.closings.negative;
     return studentData.closings.neutral;
+  },
+
+  // ===== 深度对话数据（多轮对话树）=====
+  // 由 deepTalksData.js 提供，每个秘密对应一组多轮对话
+  // 数据结构见 deepTalksData.js 顶部注释
+  deepTalks: deepTalksData,
+
+  // 按 secretKey 获取深度对话树
+  getDeepTalk(secretKey) {
+    return deepTalksData[secretKey] || null;
   }
 };

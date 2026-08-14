@@ -399,7 +399,7 @@ export const randomEvents = [
         effect: { classGrades: -1 }
       },
       {
-        text: "开手机手电筒，继续讲题",
+        text: "在黑板上用大字写，提高声音继续讲",
         result: "\"都把手机拿出来，手电筒打开，我们把这道题讲完。\"虽然条件简陋，屏幕的光星星点点，但你还是坚持把这道题讲完了。学生们虽然嘴上抱怨，但还是认真听了。",
         effect: { classGrades: 1, studentMental: -1 }
       }

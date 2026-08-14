@@ -19,17 +19,29 @@ export const emergencyEvents = [
       {
         text: '把两人叫到办公室，分别谈话',
         result: '你把两人分开，先单独问清楚原委，再让他们面对面道歉。两个人低着头不说话，但气氛缓和下来了。',
-        effect: { cohesion: 2, managementExp: 1 }
+        effect: { cohesion: 2, managementExp: 1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "两周前吵架的两个学生这几天和好了，课间看到他们一起去接水，虽然还有点别扭，但至少说话了。"
+        }
       },
       {
         text: '让班长介入调解，你在旁边观察',
         result: '班长把两人叫到走廊谈了几分钟，回来时虽然还僵着脸，但至少没再起冲突。',
-        effect: { cohesion: 1, classGrades: 0 }
+        effect: { cohesion: 1, classGrades: 0 },
+        aftermath: {
+          weeksLater: 2,
+          text: "两周前吵架的两个学生还是不怎么说话，但也没再起冲突。班长说他们私下已经道过歉了，就是拉不下脸。"
+        }
       },
       {
         text: '当着全班批评，警示其他人',
         result: '你把事情在班上说了，希望其他学生引以为戒。短期看班级安静了，但有几个学生私下议论你"小题大做"。',
-        effect: { cohesion: -1, managementExp: 2, daysSinceDiscipline: 0 }
+        effect: { cohesion: -1, managementExp: 2, daysSinceDiscipline: 0 },
+        aftermath: {
+          weeksLater: 2,
+          text: "两周前被你当众批评的两个学生表面上老实了，但你注意到他们下课各走各的，班里的气氛也有点僵。"
+        }
       }
     ]
   },
@@ -43,17 +55,29 @@ export const emergencyEvents = [
       {
         text: '暂扣手机，通知家长',
         result: '你按学校规定暂扣手机，通知家长来取。家长电话里说了声"麻烦老师了"，学生脸色不太好看但没说什么。',
-        effect: { managementExp: 1, cohesion: -1, studentsApply: { mental: -2 } }
+        effect: { managementExp: 1, cohesion: -1, studentsApply: { mental: -2 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "被没收手机的那个学生最近上课老实多了，但看你的眼神总带着点躲。他家长后来又打过一次电话，说孩子回家话变少了。"
+        }
       },
       {
         text: '课后单独谈话，了解情况',
         result: '课后你找他单独聊了聊，他说父母最近总吵架，回家也不想回去。你没再多说，只是把手机还给了他。',
-        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 1 } }
+        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "上次跟你聊过家里事的那个学生这两周状态稳了些，上课没再摸手机。有次交作业时他夹了张纸条：\"谢谢老师没告诉我爸。\""
+        }
       },
       {
         text: '不没收，要求他上交给班主任保管',
         result: '你没有当场没收，让他在放学前把手机交到办公室保管，明天再还。他犹豫了一下，答应了。',
-        effect: { managementExp: 1, cohesion: 1 }
+        effect: { managementExp: 1, cohesion: 1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "那个学生后来每天放学都主动把手机交到办公室，早上再拿走。坚持了一周多，他自己说\"其实不带也没什么\"。"
+        }
       }
     ]
   },
@@ -72,17 +96,29 @@ export const emergencyEvents = [
       {
         text: '让课代表带她去办公室休息',
         result: '你让课代表陪她去办公室，给她倒了杯热水。下午她回来的时候眼睛还有点红，但情绪已经稳定了。',
-        effect: { cohesion: 1, studentsApply: { mental: 2 } }
+        effect: { cohesion: 1, studentsApply: { mental: 2 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "上次课上哭的那个女生这两周没再出事，课代表说她偶尔还是会发呆，但至少能跟上课程了。"
+        }
       },
       {
         text: '下课后亲自找她谈心',
         result: '下课后你找她单独聊了聊，家里出了一些事。你没给建议，只是听她说。临走时她说"谢谢老师"。',
-        effect: { insightExp: 3, trustMap: {}, studentsApply: { mental: 4 } }
+        effect: { insightExp: 3, trustMap: {}, studentsApply: { mental: 4 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "上次跟你聊过的那个女生这周交作业时本子里夹了颗糖，没有纸条。她上课开始主动抬头看黑板了。"
+        }
       },
       {
         text: '先继续上课，让别的同学别管她',
         result: '你犹豫了一下，决定先把这节课上完。下课去看她的时候，她已经自己擦干眼泪装作没事了。',
-        effect: { classGrades: 0, studentsApply: { mental: -3 } }
+        effect: { classGrades: 0, studentsApply: { mental: -3 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "上次课上哭的女生后来请了两天假。回来后她更沉默了，上课一直低着头，你不确定她有没有听进去。"
+        }
       }
     ]
   },
@@ -98,17 +134,29 @@ export const emergencyEvents = [
       {
         text: '下班后上门家访',
         result: '你下班后去了他家，跟他和父母都聊了聊，没有说教，只是了解情况。第二天他来了学校。',
-        effect: { trustMap: {}, studentsApply: { mental: 5 } }
+        effect: { trustMap: {}, studentsApply: { mental: 5 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "你去家访过的那个学生这周到勤了，虽然还是不怎么说话，但每天都来了。他妈妈给你发了条短信：\"谢谢老师。\""
+        }
       },
       {
         text: '让家长先带孩子去看医生',
         result: '你建议家长带孩子先去医院看看，必要时接受专业帮助。学校的事可以后面再说。',
-        effect: { managementExp: 1, studentsApply: { mental: 1 } }
+        effect: { managementExp: 1, studentsApply: { mental: 1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "家长带孩子去了医院，说是焦虑状态，开了假条。这周他开始断断续续来学校了，戴着帽子坐在最后一排。"
+        }
       },
       {
         text: '让班上的好朋友去他家看看',
         result: '你让他的好朋友周末去他家陪陪他，希望同龄人的陪伴能让他好受点。',
-        effect: { cohesion: 2, studentsApply: { mental: 2 } }
+        effect: { cohesion: 2, studentsApply: { mental: 2 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "去看过他的同学说他情绪好多了，这周已经来上学了，虽然课间还是一个人坐着，但至少愿意跟人点头了。"
+        }
       }
     ]
   },
@@ -128,17 +176,29 @@ export const emergencyEvents = [
       {
         text: '开一次主题班会，专门讲考前心态',
         result: '你用一节班会课跟大家聊了聊"怎么面对考试焦虑"，不是打鸡血，而是承认紧张是正常的。',
-        effect: { cohesion: 3, studentsApply: { mental: 2 } }
+        effect: { cohesion: 3, studentsApply: { mental: 2 } },
+        aftermath: {
+          weeksLater: 1,
+          text: "上周开过考前后，班里的紧张气氛缓和了些。虽然还有人熬夜，但至少没人再跟你说\"睡不着\"了。"
+        }
       },
       {
         text: '私下找几个压力大的学生谈心',
         result: '你私下找了三四个压力特别大的学生聊了聊，让他们明白一次考试说明不了什么。',
-        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 3 } }
+        effect: { insightExp: 2, trustMap: {}, studentsApply: { mental: 3 } },
+        aftermath: {
+          weeksLater: 1,
+          text: "你找过的那几个学生这周状态稳了些，有一个还主动来问题目。其他人看在眼里，似乎也没那么慌了。"
+        }
       },
       {
         text: '减少本周作业量，让大家早点休息',
         result: '你把本周的作业减了三分之一，希望他们能有时间睡个好觉。',
-        effect: { studentsApply: { mental: 3, grades: -1 } }
+        effect: { studentsApply: { mental: 3, grades: -1 } },
+        aftermath: {
+          weeksLater: 1,
+          text: "作业减了之后，班里的精神头好了些，但你也注意到有几个人开始松懈，晚自习交头接耳的多了。"
+        }
       }
     ]
   },
@@ -158,17 +218,29 @@ export const emergencyEvents = [
       {
         text: '跟她聊聊"完美主义"的代价',
         result: '你没有否认她的感受，而是温和地跟她聊了聊"完美主义"这件事。临走时她说"我会想一想的"。',
-        effect: { trustMap: { 1: 3 }, studentsApply: { mental: 4 } }
+        effect: { trustMap: { 1: 3 }, studentsApply: { mental: 4 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "林墨白这两周状态回升了，你注意到她不再每道题都反复检查，做题速度快了些。有次下课她主动问了你一道超纲题。"
+        }
       },
       {
         text: '告诉她一次成绩不能定义她',
         result: '你直接告诉她，一次考试的排名不能定义她的价值。她点点头，没说什么就走了，希望她能听进去。',
-        effect: { trustMap: { 1: 1 }, studentsApply: { mental: 2 } }
+        effect: { trustMap: { 1: 1 }, studentsApply: { mental: 2 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "林墨白还是老样子，话不多，题照刷。但你感觉她握笔的手没那么紧了，也许你的话她听进去了一点。"
+        }
       },
       {
         text: '建议她这周少做题，多休息',
         result: '你建议她这周不要再刷题了，去散散步、听听音乐。她犹豫了一下，点头答应了。',
-        effect: { trustMap: { 1: 2 }, studentsApply: { mental: 3, grades: -1 } }
+        effect: { trustMap: { 1: 2 }, studentsApply: { mental: 3, grades: -1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "林墨白听了你的话，这周明显放松了些，课间偶尔会趴在桌上休息。小测成绩掉了两分，但她整个人没那么绷着了。"
+        }
       }
     ]
   },
@@ -187,17 +259,33 @@ export const emergencyEvents = [
       {
         text: '耐心听完，先承认沟通不够',
         result: '你没有急着辩解，而是先承认了跟家长沟通不够。家长情绪缓和下来后，你们一起分析了孩子的情况。',
-        effect: { cohesion: 2, managementExp: 2 }
+        effect: { cohesion: 2, managementExp: 2 },
+        aftermath: {
+          weeksLater: 3,
+          text: "上周来闹的家长后来又找过你一次，这次态度平和了很多，说孩子回家说了老师的好话。你们约了定期沟通。"
+        }
       },
       {
         text: '约家长下周详谈，今天先安抚',
         result: '你跟家长说"今天时间紧，约下周一详谈"，同时把学生最近的进步点列给他看。家长走的时候脸色好多了。',
-        effect: { cohesion: 1, managementExp: 1 }
+        effect: { cohesion: 1, managementExp: 1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "孙浩宇后来真去了办公室，跟你掰扯了半天那个解法。你发现他脑子确实活，就是不用在正地方。"
+        },
+        aftermath: {
+          weeksLater: 3,
+          text: "你和那位家长详谈了一次，把孩子的进步和问题都摆出来。他没再闹，但也没完全信服，走的时候说\"再看看\"。"
+        }
       },
       {
         text: '据理力争，摆事实讲道理',
         result: '你拿出最近的作业、试卷，一条条说明情况。家长虽然嘴上不服，但也找不到反驳的，临走时态度软了下来。',
-        effect: { managementExp: 2, cohesion: -1 }
+        effect: { managementExp: 2, cohesion: -1 },
+        aftermath: {
+          weeksLater: 3,
+          text: "那位家长没再来找过你，但你听说他在家长群里说过几句怪话。那个学生看你的眼神也更复杂了。"
+        }
       }
     ]
   },
@@ -232,31 +320,20 @@ export const emergencyEvents = [
       {
         text: '悄悄放回去，装没看见',
         result: '你把纸条原样放回那个学生的桌角，下节课看见他偷偷拿起来塞进口袋，冲你笑了笑。你也笑了笑。',
-        effect: { cohesion: 1 }
+        effect: { cohesion: 1 },
+        aftermath: {
+          weeksLater: 1,
+          text: "上次传纸条的学生这节课递纸条时特意看了你一眼，见你没反应，偷偷笑了。纸条内容倒是正经了——在问题目。"
+        }
       },
       {
         text: '上课时公开念出来，提醒大家专心',
         result: '你上课时把纸条内容念了，班里哄堂大笑。两个学生脸涨得通红，但气氛倒是活跃了。',
-        effect: { cohesion: 2, managementExp: -1 }
-      }
-    ]
-  },
-  {
-    id: 'emerg_throat_lozenge',
-    title: '润喉糖',
-    description: '连续上了四节课，你嗓子有点哑。下节课前，课代表悄悄在你讲台上放了一盒润喉糖。',
-    condition: () => true,
-    category: 'daily',
-    choices: [
-      {
-        text: '收下，下节课前冲课代表笑一下',
-        result: '你收下润喉糖，下节课前冲课代表点了点头，对方也笑了笑。这种被学生记在心里的感觉，真好。',
-        effect: { cohesion: 2 }
-      },
-      {
-        text: '婉拒，让他专心学习',
-        result: '你跟课代表说"老师没事，你专心学习就好"，他有点不好意思地收回去了。',
-        effect: { insightExp: 1, cohesion: -1 }
+        effect: { cohesion: 2, managementExp: -1 },
+        aftermath: {
+          weeksLater: 1,
+          text: "被你念过纸条的两个学生这几天见你就低头，但班里传纸条的风气倒是收敛了不少。"
+        }
       }
     ]
   },
@@ -271,7 +348,11 @@ export const emergencyEvents = [
       {
         text: '让他上台给全班讲',
         result: '你笑着说"那你上来给大家讲讲"，他愣了一下，扭扭捏捏上台了，还真把那个解法说清楚了。班里响起掌声。',
-        effect: { classGrades: 1, cohesion: 2, studentsApply: { mental: 2 } }
+        effect: { classGrades: 1, cohesion: 2, studentsApply: { mental: 2 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "孙浩宇自从上台讲过题后，上课接话茬少了，举手多了。虽然有时候答案还是错的，但至少是正经在听课。"
+        }
       },
       {
         text: '笑着说"有想法下课来办公室说"',
@@ -281,7 +362,11 @@ export const emergencyEvents = [
       {
         text: '示意他下课再说，继续讲课',
         result: '你抬了抬手示意他下课再说，他识趣地闭嘴了，但接下来的课他明显心不在焉。',
-        effect: { classGrades: 0, studentsApply: { mental: -1 } }
+        effect: { classGrades: 0, studentsApply: { mental: -1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "孙浩宇这两周上课安分了些，但也不怎么抬头了。你有点后悔当时没让他把话说完。"
+        }
       }
     ]
   },
@@ -338,12 +423,20 @@ export const emergencyEvents = [
       {
         text: '找个机会自然地跟他/她搭话',
         result: '你借着发作业的机会跟他/她聊了几句，没有直接问怎么了，只是聊了些日常。对方回了几句话，没那么拒人千里了。',
-        effect: { studentsApply: { mental: 1 } }
+        effect: { studentsApply: { mental: 1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "你搭过话的那个学生这周开始偶尔跟同桌说几句话了，虽然还是独来独往，但至少没那么封闭了。"
+        }
       },
       {
         text: '先观察一段时间再决定',
         result: '你决定先观察一段时间，不贸然接近。也许只是暂时的状态，过几天就自己好了。',
-        effect: { insightExp: 1 }
+        effect: { insightExp: 1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "你观察了两周，那个学生还是老样子。你不确定该不该再靠近一点，也许他只是需要更多时间。"
+        }
       }
     ]
   },
@@ -375,25 +468,6 @@ export const emergencyEvents = [
       }
     ]
   },
-  {
-    id: 'emerg_spring_warm',
-    title: '春困',
-    description: '进入三月，春天来了，但学生反而更困了。下午第一节课，趴倒了一大片。',
-    condition: (s) => s.weekIndex >= 22 && s.weekIndex <= 26,
-    category: 'season',
-    choices: [
-      {
-        text: '让大家站起来读五分钟',
-        result: '你让大家集体站起来大声读书五分钟。读完之后，虽然还有几个打哈欠的，但精神明显好多了。',
-        effect: { cohesion: 1, classGrades: 1 }
-      },
-      {
-        text: '开个窗，让大家吹吹风',
-        result: '你把窗户都打开了，凉风一吹，学生们眯着眼伸了个懒腰，精神稍微振作了一些。',
-        effect: { studentsApply: { mental: 1 } }
-      }
-    ]
-  },
 
   // ============= 教学/学习相关 =============
   {
@@ -408,12 +482,20 @@ export const emergencyEvents = [
       {
         text: '真心恭喜，鼓励他/她继续保持',
         result: '你认真地说"你付出了多少努力，我都看在眼里。这个成绩你值得。"学生红着眼眶说"老师我会的"。',
-        effect: { studentsApply: { grades: 1, mental: 3 } }
+        effect: { studentsApply: { grades: 1, mental: 3 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "上次及格的那个学生这两周听课特别认真，作业也按时交。虽然小测成绩还不稳定，但那股劲在。"
+        }
       },
       {
         text: '提醒这只是开始，不能松懈',
         result: '你点头说"不错，但下次要争取更高分"。学生点头说"老师我知道了"，表情有点复杂地走了。',
-        effect: { studentsApply: { grades: 1 } }
+        effect: { studentsApply: { grades: 1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "那个学生后来又来找过你一次，问下次考试的范围。你感觉他不是三分钟热度，是真的想跟上。"
+        }
       }
     ]
   },
@@ -427,12 +509,20 @@ export const emergencyEvents = [
       {
         text: '停下课，亲自带大家打扫',
         result: '你把课停下，拿起扫帚开始扫地。学生们愣了一下，纷纷起身帮忙。十分钟后，教室焕然一新。',
-        effect: { cohesion: 3, daysSinceDiscipline: 0 }
+        effect: { cohesion: 3, daysSinceDiscipline: 0 },
+        aftermath: {
+          weeksLater: 1,
+          text: "自从你亲自带大家打扫后，教室干净了一周。今天你发现值日生主动把垃圾桶倒了，还在讲台上放了盆绿植。"
+        }
       },
       {
         text: '批评今天的值日生',
         result: '你批评了今天的值日生，让他们重做一遍。值日生低着头不说话，其他人也都默默低下了头。',
-        effect: { managementExp: 1, cohesion: -1, daysSinceDiscipline: 0 }
+        effect: { managementExp: 1, cohesion: -1, daysSinceDiscipline: 0 },
+        aftermath: {
+          weeksLater: 1,
+          text: "被批评的值日生这周倒是认真做了，但其他学生该扔还是扔。你意识到光批评一个人没用。"
+        }
       }
     ]
   },
@@ -482,7 +572,11 @@ export const emergencyEvents = [
       {
         text: '不动声色，让他睡一会儿',
         result: '你假装没看见。张昊天睡了大半节晚自习，下课时才被陈浩然推醒。',
-        effect: { classGrades: -1 }
+        effect: { classGrades: -1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "沈知夏发呆的次数越来越多了，有次早自习你发现她眼睛红红的，但你没问，她也没说。"
+        }
       },
       {
         text: '叫他起来回答问题',
@@ -502,17 +596,29 @@ export const emergencyEvents = [
       {
         text: '明天上课专门再讲一遍，换个思路',
         result: '你重新理了一遍思路，从最基础的地方讲起。这次有几个人点头了，赵一鸣也开始动笔。虽然多花了十分钟，但你觉得值。',
-        effect: { classGrades: 2, teachingExp: 2 }
+        effect: { classGrades: 2, teachingExp: 2 },
+        aftermath: {
+          weeksLater: 1,
+          text: "你重新讲过的那道题，这周小测里出了类似的，大部分人都做对了。赵一鸣的本子上写满了笔记。"
+        }
       },
       {
         text: '让不懂的下课来办公室问',
         result: '"不懂的来办公室问我。"下课铃响后，赵一鸣犹豫了一下，还是抱着本子上来了。',
-        effect: { classGrades: 1, trust: { 6: 2 } }
+        effect: { classGrades: 1, trust: { 6: 2 } },
+        aftermath: {
+          weeksLater: 1,
+          text: "赵一鸣后来又来问了两次题，每次都抱着本子，问得很细。你能感觉到他在努力。"
+        }
       },
       {
         text: '点赵一鸣起来说说卡在哪了',
         result: '你点了赵一鸣，他站起来支支吾吾说不清楚。你叹了口气，让另一个同学讲了一遍。',
-        effect: { trust: { 6: -2 }, studentMental: -3 }
+        effect: { trust: { 6: -2 }, studentMental: -3 },
+        aftermath: {
+          weeksLater: 1,
+          text: "赵一鸣这周上课更沉默了，你点名他也不抬头。你后来想找他聊聊，他躲着你走了。"
+        }
       }
     ]
   },
@@ -527,17 +633,29 @@ export const emergencyEvents = [
       {
         text: '当场给他展开讲',
         result: '你顺着他的思路往下推，旁边几个围过来听的同学也听入神了。虽然超纲了几分钟，但你能感觉到有些人眼睛亮了。',
-        effect: { classGrades: 1, teachingExp: 2, trust: { 4: 3 }, studentMental: 2 }
+        effect: { classGrades: 1, teachingExp: 2, trust: { 4: 3 }, studentMental: 2 },
+        aftermath: {
+          weeksLater: 2,
+          text: "周子轩这两周上课明显认真了，虽然偶尔还在草稿纸上画东西，但你讲题时他会抬头听。"
+        }
       },
       {
         text: '说高考不考，不用深究',
         result: '"这个高考不考，不用深究。"周子轩撇了撇嘴，转身走了。后来你注意到他那节课没再抬头。',
-        effect: { trust: { 4: -2 }, studentMental: -2 }
+        effect: { trust: { 4: -2 }, studentMental: -2 },
+        aftermath: {
+          weeksLater: 2,
+          text: "周子轩后来没再问过问题，上课要么趴着要么在草稿纸上画。你有点后悔那句\"高考不考\"。"
+        }
       },
       {
         text: '让他课后思考，下次讨论',
         result: '"这个问题很好，你先想想，下次咱们讨论。"周子轩似乎挺满意，回去后还在草稿纸上画。',
-        effect: { trust: { 4: 2 }, classGrades: 1 }
+        effect: { trust: { 4: 2 }, classGrades: 1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "周子轩下次课真的带来了他的\"研究成果\"，写了满满一页纸。你看了看，虽然歪了点，但思路是对的。"
+        }
       }
     ]
   },
@@ -552,12 +670,20 @@ export const emergencyEvents = [
       {
         text: '轻声提醒她集中注意力',
         result: '"沈知夏，回神了。"她脸一红，赶紧坐直。你注意到她练习册上写了几行不像解题过程的字，她迅速遮住了。',
-        effect: { trust: { 5: 1 }, studentMental: -1 }
+        effect: { trust: { 5: 1 }, studentMental: -1 },
+        aftermath: {
+          weeksLater: 2,
+          text: "沈知夏这两周晚自习没再发呆，但你注意到她练习册上偶尔会出现几行不像解题的字，她发现你在看就立刻遮住。"
+        }
       },
       {
         text: '问她是不是有什么心事',
         result: '她站起来，茫然地看了看你，摇了摇头又低下头。你让她坐下，她一直沉默到晚自习结束。',
-        effect: { trust: { 5: -2 }, studentMental: -3 }
+        effect: { trust: { 5: -2 }, studentMental: -3 },
+        aftermath: {
+          weeksLater: 2,
+          text: "沈知夏后来上你的课总低着头，你叫她她也只是摇头。你感觉她在刻意跟你保持距离。"
+        }
       },
       {
         text: '没管她，继续走',
@@ -602,12 +728,20 @@ export const emergencyEvents = [
       {
         text: '下课问他手腕怎么了',
         result: '下课你叫住他，他挠头说训练时扭了一下，没事。你让他注意点，他嘿嘿笑了，说"谢谢老师"。',
-        effect: { trust: { 2: 3 }, studentMental: 2 }
+        effect: { trust: { 2: 3 }, studentMental: 2 },
+        aftermath: {
+          weeksLater: 2,
+          text: "陈浩然的手腕好了，护腕摘了。他交作业时冲你笑了一下，虽然字还是歪歪扭扭，但都写完了。"
+        }
       },
       {
         text: '没提，但讲题时特意放慢了些',
         result: '你没说什么，但讲题的时候特意放慢了些，多给了点记笔记的时间。陈浩然抬头看了你一眼。',
-        effect: { classGrades: 1, trust: { 2: 1 } }
+        effect: { classGrades: 1, trust: { 2: 1 } },
+        aftermath: {
+          weeksLater: 2,
+          text: "陈浩然后来上课没再因为手腕皱眉，笔记记得比以前多了。他大概知道你在照顾他，虽然嘴上没说。"
+        }
       }
     ]
   },
@@ -636,31 +770,6 @@ export const emergencyEvents = [
       }
     ]
   },
-  {
-    id: 'emerg_zhou_zixuan_draw',
-    title: '草稿纸上的游戏',
-    description: '晚自习你走下讲台走动，路过周子轩时发现他草稿纸上画的不是解题过程，而是一些像素风格的小人，像是在设计什么游戏。',
-    condition: (s) => s.students.some(st => st.id === 4),
-    involvedStudents: [4],
-    category: 'daily',
-    choices: [
-      {
-        text: '敲敲桌子，指了指题目',
-        result: '你敲了下他桌子，点了点练习册。他赶紧把草稿纸翻了一面，开始算题。',
-        effect: { trust: { 4: 1 } }
-      },
-      {
-        text: '没收草稿纸',
-        result: '你把草稿纸抽走了。周子轩张了张嘴，没说什么。下课后他也没来要。',
-        effect: { trust: { 4: -3 }, studentMental: -3 }
-      },
-      {
-        text: '看了一眼，没说什么',
-        result: '你扫了一眼，画得还挺有意思。你没管，继续走。周子轩愣了一下，赶紧翻页开始做题。',
-        effect: { trust: { 4: 2 } }
-      }
-    ]
-  },
 
   {
     id: 'emerg_class_reunion_request',
@@ -685,12 +794,13 @@ export const emergencyEvents = [
 
 // 概率修正规则（按周结算时叠加）
 export const emergencyTriggers = {
-  baseChance: 0.20,           // 基础概率
-  cohesionLow: 0.10,          // cohesion < 30 +10%
-  mentalHealthLow: 0.10,      // avgMentalHealth < 30 +10%
-  examPreWeek: 0.15,          // 考试周前一周 +15%
-  twoWeeksNoEvent: 0.15,      // 连续2周无突发事件 +15%
-  forceOnWeek1: true,         // W1 强制触发1个
+  baseChance: 0.06,           // 基础概率
+  cohesionLow: 0.06,          // cohesion < 30 +6%
+  mentalHealthLow: 0.06,      // avgMentalHealth < 30 +6%
+  examPreWeek: 0.05,          // 考试周前一周 +5%
+  weeksWithoutEventBonus: 0.03, // 连续3周无事件起，每周+3%（上限12%）
+  hasWeekEventPenalty: 0.04,  // 当周有固定周事件时 -4%
+  forceOnWeek1: false,        // W1 不强制触发（开学已有足够内容）
   skipOnVacation: true,       // 寒假周不触发
   skipOnGaokao: true          // 高考周不触发
 };

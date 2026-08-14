@@ -127,7 +127,7 @@ function TalkStudentSelectModal({ students, trustMap, interactionMap, insightLev
 }
 
 // 谈心对话场景弹窗
-function TalkDialogModal({ student, trust, insightLevel, unlockLevel, studentTags, recentEvents, day, talkState, onTopicSelect, onEnd, onContinue, onPathOptionSelect, developmentPath, talkHistory, absoluteDay }) {
+function TalkDialogModal({ student, trust, insightLevel, unlockLevel, studentTags, recentEvents, day, talkState, onTopicSelect, onEnd, onContinue, onPathOptionSelect, developmentPath, talkHistory, absoluteDay, completedDeepTalks, onDeepTalkOptionSelect }) {
   if (!student) return null;
 
   // talkState: { step, opening, currentTopic, response, closing, _pathOptions }
@@ -342,6 +342,124 @@ function TalkDialogModal({ student, trust, insightLevel, unlockLevel, studentTag
                     {opt.text}
                   </button>
                 ))}
+              </div>
+            </div>
+          )}
+
+
+
+          {/* 深度对话进行中 */}
+          {step === 'deep_talk' && talkState.deepTalk && talkState.deepTalk.currentRound && (
+            <div style={{ animation: 'fadeIn 0.5s ease' }}>
+              {/* 对话历史 */}
+              {talkState.deepTalk.history && talkState.deepTalk.history.length > 0 && (
+                <div style={{
+                  maxHeight: '200px',
+                  overflowY: 'auto',
+                  marginBottom: '16px',
+                  padding: '8px 12px',
+                  background: 'rgba(168, 144, 96, 0.05)',
+                  borderRadius: '4px',
+                  borderLeft: '2px solid rgba(168, 144, 96, 0.2)'
+                }}>
+                  {talkState.deepTalk.history.map((h, idx) => {
+                    if (h.type === 'narrator') {
+                      return <p key={idx} className="story-narrator" style={{ fontSize: '12px', marginBottom: '6px', color: 'var(--text-muted)' }}>{h.text}</p>;
+                    }
+                    if (h.type === 'self') {
+                      return <div key={idx} className="story-dialogue self" style={{ marginBottom: '8px' }}>
+                        <span className="dialogue-speaker">你：</span>
+                        <span className="dialogue-text" style={{ fontSize: '13px' }}>{h.text}</span>
+                      </div>;
+                    }
+                    return <div key={idx} className="story-dialogue student" style={{ marginBottom: '8px' }}>
+                      <span className="dialogue-speaker">{student.name}：</span>
+                      <span className="dialogue-text" style={{ fontSize: '13px' }}>{h.text}</span>
+                    </div>;
+                  })}
+                </div>
+              )}
+
+              {/* 当前轮次：旁白 */}
+              {talkState.deepTalk.currentRound.narrator && (
+                <p className="story-narrator" style={{ marginBottom: '12px', fontSize: '14px' }}>
+                  {talkState.deepTalk.currentRound.narrator}
+                </p>
+              )}
+
+              {/* 当前轮次：学生台词 */}
+              <div className="story-dialogue student" style={{ marginBottom: '24px' }}>
+                <span className="dialogue-speaker">{student.name}：</span>
+                <span className="dialogue-text">{talkState.deepTalk.currentRound.student}</span>
+              </div>
+
+              {/* 选项 */}
+              <div className="event-choices">
+                {talkState.deepTalk.currentRound.options.map((opt, idx) => (
+                  <button
+                    key={idx}
+                    className="event-choice-btn"
+                    onClick={() => onDeepTalkOptionSelect && onDeepTalkOptionSelect(idx)}
+                  >
+                    {opt.text}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* 深度对话结束 */}
+          {step === 'deep_closing' && talkState.deepTalk && (
+            <div style={{ animation: 'fadeIn 0.5s ease' }}>
+              {/* 对话历史 */}
+              {talkState.deepTalk.history && talkState.deepTalk.history.length > 0 && (
+                <div style={{
+                  maxHeight: '240px',
+                  overflowY: 'auto',
+                  marginBottom: '16px',
+                  padding: '8px 12px',
+                  background: 'rgba(168, 144, 96, 0.05)',
+                  borderRadius: '4px',
+                  borderLeft: '2px solid rgba(168, 144, 96, 0.2)'
+                }}>
+                  {talkState.deepTalk.history.map((h, idx) => {
+                    if (h.type === 'narrator') {
+                      return <p key={idx} className="story-narrator" style={{ fontSize: '12px', marginBottom: '6px', color: 'var(--text-muted)' }}>{h.text}</p>;
+                    }
+                    if (h.type === 'self') {
+                      return <div key={idx} className="story-dialogue self" style={{ marginBottom: '8px' }}>
+                        <span className="dialogue-speaker">你：</span>
+                        <span className="dialogue-text" style={{ fontSize: '13px' }}>{h.text}</span>
+                      </div>;
+                    }
+                    return <div key={idx} className="story-dialogue student" style={{ marginBottom: '8px' }}>
+                      <span className="dialogue-speaker">{student.name}：</span>
+                      <span className="dialogue-text" style={{ fontSize: '13px' }}>{h.text}</span>
+                    </div>;
+                  })}
+                </div>
+              )}
+
+              {/* 结束旁白 */}
+              <p className="story-narrator" style={{ marginBottom: '24px', textAlign: 'center' }}>
+                {talkState.deepTalk.endNarrator || '谈话结束了。'}
+              </p>
+
+              <div style={{ textAlign: 'center' }}>
+                <button
+                  className="event-choice-btn"
+                  style={{
+                    maxWidth: '200px',
+                    margin: '0 auto',
+                    textAlign: 'center',
+                    background: 'var(--accent-blue)',
+                    color: 'white',
+                    borderColor: 'var(--accent-blue)'
+                  }}
+                  onClick={onEnd}
+                >
+                  结束谈话
+                </button>
               </div>
             </div>
           )}

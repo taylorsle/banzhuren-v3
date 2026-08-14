@@ -196,7 +196,14 @@ function App() {
   }, []);
 
   const handleTalkTopicSelect = useCallback((topicId) => {
-    setGameState(prev => GameState.selectTalkTopic(prev, topicId));
+    setGameState(prev => {
+      // 深度话题检测：topicId 形如 'deep_<secretKey>'
+      if (topicId && topicId.startsWith('deep_')) {
+        const secretKey = topicId.substring(5);
+        return GameState.startDeepTalk(prev, secretKey);
+      }
+      return GameState.selectTalkTopic(prev, topicId);
+    });
   }, []);
 
   const handlePathOptionSelect = useCallback((optionIndex) => {
@@ -207,8 +214,23 @@ function App() {
     });
   }, []);
 
+  // 深度对话：选择选项后推进
+  const handleDeepTalkOptionSelect = useCallback((optionIndex) => {
+    setGameState(prev => GameState.advanceDeepTalk(prev, optionIndex));
+  }, []);
+
   const handleTalkEnd = useCallback(() => {
     setGameState(prev => {
+      // 深度对话结束（deep_closing 阶段）
+      if (prev.talkState && prev.talkState.step === 'deep_closing') {
+        let next = GameState.endDeepTalk(prev);
+        if (next.phase === 'exam') {
+          const results = GameState.calculateExamResults(next);
+          setExamResults(results);
+        }
+        return next;
+      }
+      // 普通谈心结束
       let next = GameState.endTalk(prev);
       if (next.phase === 'exam') {
         const results = GameState.calculateExamResults(next);
@@ -494,6 +516,8 @@ function App() {
               developmentPath={(gameState.developmentPaths && gameState.developmentPaths[s.id]) || null}
               talkHistory={(gameState.talkHistory && gameState.talkHistory[s.id]) || null}
               absoluteDay={gameState.absoluteDay || 1}
+              completedDeepTalks={gameState.completedDeepTalks || {}}
+              onDeepTalkOptionSelect={handleDeepTalkOptionSelect}
             />
           );
         })()

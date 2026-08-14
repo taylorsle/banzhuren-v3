@@ -125,7 +125,7 @@ function LeftSidebar({ gameState, onStudentClick, selectedStudentId }) {
       <div className="sidebar-section">
         <div className="section-title">班级凝聚力</div>
         <div className="cohesion-display">
-          <div className="cohesion-value">{gameState.cohesion}</div>
+          <div className="cohesion-value">{Math.round(gameState.cohesion)}</div>
           <div className="cohesion-label">班级凝聚力指数</div>
           <div className="cohesion-bar">
             <div
