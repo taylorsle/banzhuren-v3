@@ -1437,6 +1437,15 @@ export default {
         ...s, stats: { ...s.stats, mental: _clamp(s.stats.mental + effect.studentMental, 0, 100) }
       }));
     }
+    // 定向心态：只影响指定学生（个人线专用，避免全班心态漂移）
+    if (effect.studentMentalMap) {
+      const deltas = effect.studentMentalMap;
+      newState.students = newState.students.map(s => {
+        const d = deltas[s.id];
+        if (d === undefined) return s;
+        return { ...s, stats: { ...s.stats, mental: _clamp(s.stats.mental + d, 0, 100) } };
+      });
+    }
     if (effect.obedience) {
       newState.students = newState.students.map(s => ({
         ...s, stats: { ...s.stats, obedience: _clamp(s.stats.obedience + effect.obedience, 0, 100) }
@@ -2682,6 +2691,21 @@ export default {
           stats: {
             ...s.stats,
             mental: Math.max(0, Math.min(100, s.stats.mental + effect.studentMental))
+          }
+        };
+      });
+    }
+    if (effect.studentMentalMap) {
+      // 定向心态：只影响指定学生（个人线专用，避免全班心态漂移）
+      const deltas = effect.studentMentalMap;
+      newState.students = newState.students.map(s => {
+        const d = deltas[s.id];
+        if (d === undefined) return s;
+        return {
+          ...s,
+          stats: {
+            ...s.stats,
+            mental: Math.max(0, Math.min(100, (s.stats.mental || 0) + d))
           }
         };
       });

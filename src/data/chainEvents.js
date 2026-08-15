@@ -128,6 +128,272 @@ export const chainTriggerEvents = {
     segs: [{ type: 'scene', text: '—— 教室 · 周五下午 ——' }, { type: 'narrator', text: '周五月考成绩出来了。赵一鸣的名次又退了三名。你在成绩单上看到他的数学比上次低了八分，英语也掉了。他拿到卷子的时候，你看得很清楚——他没有看分数，只是把卷子对折，对折，再对折，塞进了桌兜最里面。' }, { type: 'narrator', text: '放学后，教室里人走得差不多了。你回来拿东西，发现他还坐在座位上，面前摊着错题本，笔尖抵在纸上，一个字没写。你走近时才看到，他的本子上有一小块水渍，已经干了，纸面微微皱起。' }, { type: 'narrator', text: '他注意到你，迅速把本子翻了一页。「老师，我就走。」他站起来，动作有点僵。你看到他眼底下的青黑色比半个月前深了不少，嘴唇干裂起皮。' }],
     choice: { prompt: '赵一鸣成绩退步、状态差，你怎么介入？', options: [{ text: '「别急，坐下来聊聊」，让他先说说自己怎么看这次成绩', result: '你拉了把椅子坐在他对面，说：「别急，坐下来聊聊。」他犹豫了一下，重新坐下，手放在膝盖上，手指无意识地搓着校服裤缝。「你自己怎么看这次成绩？」你问。他张了张嘴，声音很闷：「我觉得我……已经够努力了。」说完这句，他喉咙动了一下，像是有什么东西卡在那里。你没接话，等着。他低下头：「但就是上不去。我不知道哪里出了问题。」教室很安静，窗外传来其他班学生打篮球的声音。', effect: { trust: { 6: 3 }, insightExp: 1, setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt1', checkWeek: 15 } } }, { text: '「你最近几点睡？」，直接问他的作息', result: '你没有绕弯子，直接问：「你最近几点睡？」他的目光闪了一下，手指停住了。「十一点……十一点多吧。」他说。你没出声，只是看着他。沉默了大概五秒，他的肩膀塌了一点。「……两点。」声音小得几乎听不见。「有时候两点半。」你把水杯推过去，让他喝口水。他接了，手有点抖。你没发火，也没讲道理，只是说了一句：「明天来办公室，我帮你看看时间怎么安排。」', effect: { trust: { 6: 4 }, setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt2', checkWeek: 15 } } }, { text: '拍拍他肩膀，「别把自己逼太紧」，让他先回去休息', result: '你走过去拍了拍他的肩膀。他整个人缩了一下——不是怕你，是条件反射，像是被人触碰时会本能地紧张。「别把自己逼太紧，」你说，「回去好好睡一觉，下周我们再想办法。」他点了点头，收拾书包走了。走到门口时回头看了你一眼，嘴唇动了动，没说出口。你知道他想说什么，大概是「谢谢」，大概是「对不起」，大概都有。', effect: { trust: { 6: 2 }, mental: 2, setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt3', checkWeek: 15 } } }] }
   },
+  // ========== 以下 8 条为学生个人线（Kimi 剧情，2026-08-15 录入）==========
+  lin_mobai_novel: {
+    id: 'chain_lin_mobai_novel',
+    type: 'lin_mobai_novel',
+    triggerWeek: 7,
+    condition: null,
+    involvedStudents: [1],
+    title: '深蓝色笔记本',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 晚自习 ——' },
+      { type: 'narrator', text: '晚自习巡查时，你经过林墨白身边。她桌上的数学卷子摊开着，但笔尖正落在一本深蓝色笔记本上，写得飞快。你瞥了一眼——不是公式，是一段密密麻麻的文字。' },
+      { type: 'narrator', text: '她察觉到你的目光，手指一颤，迅速合上笔记本压在卷子下面。抬头看你时表情平淡，但耳尖微微泛红。' }
+    ],
+    choice: {
+      prompt: '你怎么处理这件事？',
+      options: [
+        {
+          text: '轻敲桌面，低声说“写完这段就做数学”',
+          result: '她愣了一下，点了点头。你走开后她翻开数学卷子做题，但笔记本被放在了桌角——没藏进抽屉。第二天周记里她多写了一句：“谢谢老师没有拿走它。”',
+          effect: { trust: { 1: 3 }, studentMentalMap: { 1: 2 }, setChain: { type: 'lin_mobai_novel', firstChoice: 'opt1', checkWeek: 13 } }
+        },
+        {
+          text: '站在旁边等她收起来，提醒“晚自习要做题”',
+          result: '她把笔记本塞进抽屉，拿起笔开始做数学。动作很快，但做错的题比平时多。晚自习结束她走得比平时快。',
+          effect: { classGrades: -1, setChain: { type: 'lin_mobai_novel', firstChoice: 'opt2', checkWeek: 13 } }
+        },
+        {
+          text: '当众说“晚自习不是给你写小说的”',
+          result: '她没辩解，低头把笔记本推进抽屉。整节晚自习没再动笔，卷子空白一直留着。第二天早读她换了座位，离窗户更远了。',
+          effect: { trust: { 1: -3 }, studentMentalMap: { 1: -2 }, setChain: { type: 'lin_mobai_novel', firstChoice: 'opt3', checkWeek: 13 } }
+        }
+      ]
+    }
+  },
+  chen_haoran_art: {
+    id: 'chain_chen_haoran_art',
+    type: 'chen_haoran_art',
+    triggerWeek: 10,
+    condition: null,
+    involvedStudents: [2],
+    title: '画纸上的篮球场',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 午休 ——' },
+      { type: 'narrator', text: '午休时教室大半人趴着睡。你推门进来拿东西，看到陈浩然座位上还坐着，低头在本子上画着什么。他画得很专注，没注意到你。' },
+      { type: 'narrator', text: '你走近几步，看清本子上画的是篮球场——一个扣篮的瞬间，线条潦草但动感很强。旁边页角还画了一排小人，像是在做战术跑位。' },
+      { type: 'narrator', text: '脚步声让他回过神，他飞快把本子合上塞进桌肚，咧嘴笑了一下：“老师，我没睡觉。”' }
+    ],
+    choice: {
+      prompt: '你看到了他画的东西，怎么接话？',
+      options: [
+        {
+          text: '指了指他桌肚，说“画得不错，什么时候给我看看完整的”',
+          result: '他愣了一下，挠了挠后脑勺：“就瞎画的。”但语气里藏不住一点高兴。下午体育课他跑过来问你：“老师你真想看？”你点头，他把本子递过来时手有点犹豫。',
+          effect: { trust: { 2: 3 }, cohesion: 2, setChain: { type: 'chen_haoran_art', firstChoice: 'opt1', checkWeek: 16 } }
+        },
+        {
+          text: '笑了笑说“午休就好好休息，别折腾了”',
+          result: '他“嗷”了一声，趴到桌上假装睡觉。但你看他翻来覆去的样子，大概没睡着。那本子一直压在他胳膊底下。',
+          effect: { setChain: { type: 'chen_haoran_art', firstChoice: 'opt2', checkWeek: 16 } }
+        },
+        {
+          text: '皱眉说“文化课成绩那样还有心思画画？”',
+          result: '他的笑僵在脸上，“哦”了一声就没再说话。下午体育课他打球时特别卖力，但回教室后你再没见他把那个本子拿出来过。',
+          effect: { trust: { 2: -3 }, studentMentalMap: { 2: -1 }, setChain: { type: 'chen_haoran_art', firstChoice: 'opt3', checkWeek: 16 } }
+        }
+      ]
+    }
+  },
+  shen_zhixia_voice: {
+    id: 'chain_shen_zhixia_voice',
+    type: 'shen_zhixia_voice',
+    triggerWeek: 13,
+    condition: null,
+    involvedStudents: [5],
+    title: '范文与数学卷',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 语文课 ——' },
+      { type: 'narrator', text: '你把这次作文当范文在课上念了。沈知夏写的是冬天早读时教室里的光线变化，没有华丽辞藻，但有一种安静的精准。念到一半时教室安静下来，黄诗琪回头看了她一眼。' },
+      { type: 'narrator', text: '下课后她来交作业，你顺手翻了翻这次的数学小测——62分，选择题错了大半。她看到你翻到那张卷子，脚步顿了一下，把作业放到讲台上就走了。' }
+    ],
+    choice: {
+      prompt: '作文和数学的反差摆在你面前，你怎么做？',
+      options: [
+        {
+          text: '找她来，先聊作文，说你认真读了很喜欢',
+          result: '她坐在你对面，手指绞着校服下摆。你说她的作文里“光线从窗户斜进来照在课桌上”那句写得特别好。她咬了咬嘴唇，小声说：“谢谢老师……其实我在网上也写东西。”你问她写的什么，她犹豫了一下说“小说，发在论坛上的”。',
+          effect: { trust: { 5: 3 }, studentMentalMap: { 5: 2 }, setChain: { type: 'shen_zhixia_voice', firstChoice: 'opt1', checkWeek: 17 } }
+        },
+        {
+          text: '跟她聊数学，说偏科要抓紧补',
+          result: '她点了点头说“我知道”。你帮她列了几个要补的知识点，她记在本子上，态度很认真。但你说话时她眼神偶尔飘向窗外，手指无意识地在桌面上划着什么。',
+          effect: { classGrades: 1, setChain: { type: 'shen_zhixia_voice', firstChoice: 'opt2', checkWeek: 17 } }
+        },
+        {
+          text: '说“作文写得好不等于数学可以不管”',
+          result: '她的肩膀缩了一下，轻声说“我知道了，老师”。然后就没再说话。你让她回去好好看看错题，她点头走了。那天晚自习她的数学卷子做了，但作文草稿本被塞进了书包最里层。',
+          effect: { trust: { 5: -2 }, studentMentalMap: { 5: -1 }, setChain: { type: 'shen_zhixia_voice', firstChoice: 'opt3', checkWeek: 17 } }
+        }
+      ]
+    }
+  },
+  su_wanqing_burden: {
+    id: 'chain_su_wanqing_burden',
+    type: 'su_wanqing_burden',
+    triggerWeek: 15,
+    condition: null,
+    involvedStudents: [3],
+    title: '班长也是人',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 课间操时间 ——' },
+      { type: 'narrator', text: '课间操时间，教室里只剩几个人。你回来时看到苏晚晴趴在桌上，旁边散落着几份没发完的通知单和一个计算器。她脸色发白，额头上有一层薄汗。' },
+      { type: 'narrator', text: '你叫了她两声，她抬起头，眼神有点散。她说“没事，就是有点头晕”，然后低头继续整理通知单。手在发抖，通知单捏了好几次才拿稳。' }
+    ],
+    choice: {
+      prompt: '她这个状态，你怎么处理？',
+      options: [
+        {
+          text: '让她把通知单交给你，让她去医务室休息',
+          result: '她犹豫了一下：“还有三份没发……”你说“我来发”。她张了张嘴想说什么，最后只说了句“谢谢老师”，拿起水杯慢慢走出了教室。下午她回来时脸色好了些，但看你的眼神里多了一点不自在。',
+          effect: { trust: { 3: 3 }, studentMentalMap: { 3: 2 }, setChain: { type: 'su_wanqing_burden', firstChoice: 'opt1', checkWeek: 22 } }
+        },
+        {
+          text: '叮嘱她注意身体，但没接手她的活',
+          result: '她说“好的老师，休息一下就好”。但你走开后她还是把通知单一份份发完了。回来时脸色更白了，下午第一节课她一直撑着，但你注意到她笔记只记了半页。',
+          effect: { studentMentalMap: { 3: -1 }, setChain: { type: 'su_wanqing_burden', firstChoice: 'opt2', checkWeek: 22 } }
+        },
+        {
+          text: '在班会上表扬她“事事操心，是班级的支柱”',
+          result: '她坐在下面听完，嘴角动了动像是想笑，但你看到她握笔的手紧了一下。第二天她来得更早了，课间还在帮人登记作业本。你听到她对刘诗雨说“没事，我不累”。',
+          effect: { trust: { 3: -1 }, studentMentalMap: { 3: -3 }, setChain: { type: 'su_wanqing_burden', firstChoice: 'opt3', checkWeek: 22 } }
+        }
+      ]
+    }
+  },
+  liu_shiyu_soft: {
+    id: 'chain_liu_shiyu_soft',
+    type: 'liu_shiyu_soft',
+    triggerWeek: 18,
+    condition: null,
+    involvedStudents: [9],
+    title: '仓鼠',
+    segs: [
+      { type: 'scene', text: '—— 宿舍楼 · 晚查寝 ——' },
+      { type: 'narrator', text: '晚查寝时你走到刘诗雨的宿舍门口，听到里面有窸窸窣窣的声音。推门进去，她正蹲在床边，手里捧着一个小塑料盒。盒子里铺了木屑，一只仓鼠正缩在角落。' },
+      { type: 'narrator', text: '她看到你时整个人僵住了，眼眶一下子红了：“老师，我……”她把盒子往身后藏，声音开始发抖，“我知道宿舍不能养，我就是……想家的时候看看它。”' }
+    ],
+    choice: {
+      prompt: '宿舍里养宠物是违规的，但她在发抖，你怎么做？',
+      options: [
+        {
+          text: '蹲下来看盒子里的仓鼠，说“先别慌，咱们想想办法”',
+          result: '她没想到你会蹲下来，愣了好几秒。你看了看盒子里的仓鼠——一只奶茶色的小家伙，正啃着瓜子。你说：“宿舍确实不能养，但我可以帮你先寄养在传达室，你想看的时候随时去看。”她点了点头，眼泪掉了下来，但嘴角有一个很小的弧度。',
+          effect: { trust: { 9: 4 }, studentMentalMap: { 9: 3 }, setChain: { type: 'liu_shiyu_soft', firstChoice: 'opt1', checkWeek: 23 } }
+        },
+        {
+          text: '说“我知道你想家，但规定就是规定，明天带回去”',
+          result: '她“嗯”了一声，把盒子放到桌上。你走的时候她小声说了句“谢谢老师没扣分”。但第二天她上课时眼睛肿了，一整天都没怎么说话。',
+          effect: { studentMentalMap: { 9: -1 }, setChain: { type: 'liu_shiyu_soft', firstChoice: 'opt2', checkWeek: 23 } }
+        },
+        {
+          text: '皱眉说“都高三了还养这个？赶紧处理掉”',
+          result: '她低着头没说话，眼泪啪嗒啪嗒掉在盒子上。旁边室友帮腔说“老师，就一只小的……”你没再说什么就走了。第二天仓鼠不见了，她说是让同学带回去了。但那之后她晚自习经常发呆，卷子上的空白越来越多。',
+          effect: { trust: { 9: -3 }, studentMentalMap: { 9: -3 }, setChain: { type: 'liu_shiyu_soft', firstChoice: 'opt3', checkWeek: 23 } }
+        }
+      ]
+    }
+  },
+  huang_shiqi_stay: {
+    id: 'chain_huang_shiqi_stay',
+    type: 'huang_shiqi_stay',
+    triggerWeek: 22,
+    condition: null,
+    involvedStudents: [7],
+    title: '传单',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 课间 ——' },
+      { type: 'narrator', text: '黄诗琪今天格外话多，拉着刘诗雨聊一个明星的八卦，声音大得半个教室都听得到。你注意到她桌上摊着一张出国的宣传单，被压在课本底下露出一个角。' },
+      { type: 'narrator', text: '上课铃响了，她收东西时宣传单掉了出来。孙浩宇眼尖喊了一句“诗琪你要出国啊？”教室安静了一秒。她脸一僵，随即笑着怼回去：“关你什么事。”然后弯腰把传单塞进了书包最里面。' }
+    ],
+    choice: {
+      prompt: '宣传单的事，你管不管？',
+      options: [
+        {
+          text: '课后单独问她“你自己想去吗”',
+          result: '她靠着走廊栏杆，手里转着一颗糖。你说“出国的事，你自己怎么想的？”她没看你，盯着操场看了半天，说了句“我妈安排的”。你等她继续说，她剥开糖塞进嘴里：“老师，其实我……算了，没什么。”她笑了一下就回教室了，但那天下午她没再跟人八卦。',
+          effect: { trust: { 7: 3 }, studentMentalMap: { 7: 2 }, setChain: { type: 'huang_shiqi_stay', firstChoice: 'opt1', checkWeek: 26 } }
+        },
+        {
+          text: '没追问，上课时随口说了句“收心学习”',
+          result: '她“知道啦”应了一声，继续在底下偷摸跟刘诗雨传纸条。但你看她传纸条的内容不再是八卦——她画了个笑脸，旁边写了“没事”两个字。',
+          effect: { setChain: { type: 'huang_shiqi_stay', firstChoice: 'opt2', checkWeek: 26 } }
+        },
+        {
+          text: '笑着说“出国挺好的，出去见见世面”',
+          result: '她愣了一下，然后笑得格外灿烂：“是吧？我也觉得。”那天下午她拉着几个人聊了一通出国的各种好处，说得头头是道。但你注意到她说话时一直在撕纸条，手没停过。',
+          effect: { trust: { 7: -3 }, studentMentalMap: { 7: -2 }, setChain: { type: 'huang_shiqi_stay', firstChoice: 'opt3', checkWeek: 26 } }
+        }
+      ]
+    }
+  },
+  wang_bowen_light: {
+    id: 'chain_wang_bowen_light',
+    type: 'wang_bowen_light',
+    triggerWeek: 23,
+    condition: null,
+    involvedStudents: [8],
+    title: '举手',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 班会课 ——' },
+      { type: 'narrator', text: '班会上你让苏晚晴组织讨论下阶段的复习计划。她分了几个小组让大家推选组长。讨论到第三组时没人接，苏晚晴站在过道里有点尴尬，手里的笔在记录本上戳了又戳。' },
+      { type: 'narrator', text: '你看到后排角落里王博文举了一下手——很低，只到耳朵的高度，而且马上又缩回去了半截。苏晚晴没注意到，正准备自己兼着。你清了清嗓子，朝那个方向看了一眼。' }
+    ],
+    choice: {
+      prompt: '王博文举了手但没人注意到，你怎么办？',
+      options: [
+        {
+          text: '点他的名字，说“王博文，你来试试”',
+          result: '他猛地抬头，脸一下子红了。站起来时椅子蹭了一下地板，声音很响。他说话声音很小，但条理是清楚的——他说第三组的人数学偏弱，可以每天轮流讲一道错题。苏晚晴在本子上记了下来，抬头看了他一眼。他坐下来后一直低着头，但手没有再缩。',
+          effect: { trust: { 8: 4 }, cohesion: 2, setChain: { type: 'wang_bowen_light', firstChoice: 'opt1', checkWeek: 27 } }
+        },
+        {
+          text: '不点他，让苏晚晴自己安排',
+          result: '苏晚晴最终让另一个同学当了组长。王博文放下手，拿起笔开始记笔记，和平时一样安静。你不确定他有没有失望——他的表情看不出什么。',
+          effect: { setChain: { type: 'wang_bowen_light', firstChoice: 'opt2', checkWeek: 27 } }
+        },
+        {
+          text: '直接跳过，自己指定了另一个人当组长',
+          result: '王博文的手完全放下了。他低头翻课本，翻了好几页但目光没落在字上。那节课后半段他一直很安静，比平时的安静更沉一些。下课铃响时他第一个站起来去了厕所。',
+          effect: { trust: { 8: -3 }, studentMentalMap: { 8: -1 }, setChain: { type: 'wang_bowen_light', firstChoice: 'opt3', checkWeek: 27 } }
+        }
+      ]
+    }
+  },
+  sun_haoyu_silence: {
+    id: 'chain_sun_haoyu_silence',
+    type: 'sun_haoyu_silence',
+    triggerWeek: 25,
+    condition: null,
+    involvedStudents: [12],
+    title: '沉默',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 上午第二节课 ——' },
+      { type: 'narrator', text: '今天不太对劲。孙浩宇整节课没接一句话茬，也没跟前后排打闹。他坐在那儿翻课本，但翻得很慢，目光也不在字上。' },
+      { type: 'narrator', text: '课间时他没像往常一样蹿出去，而是趴在桌上。刘诗雨经过时碰了他一下问“你怎么了”，他抬起头笑了一下：“没事，昨晚没睡好。”然后又趴下了。你注意到他笑的时候眼睛没在笑。' }
+    ],
+    choice: {
+      prompt: '这个平时闹腾的人突然安静了，你管不管？',
+      options: [
+        {
+          text: '课后走到他桌边，坐下问“最近怎么样”',
+          result: '他没想到你会坐下，往后缩了缩：“挺好的啊老师，咋了？”你看着他没说话。他撑了几秒钟，笑容慢慢淡了：“老师，其实……”他停了一下，“我给我爸打电话，他说忙着呢，没说两句就挂了。”说完又赶紧补了一句，“没事没事，就随便说说。”',
+          effect: { trust: { 12: 3 }, studentMentalMap: { 12: 2 }, setChain: { type: 'sun_haoyu_silence', firstChoice: 'opt1', checkWeek: 28 } }
+        },
+        {
+          text: '没追问，上课时点他回答了一个问题',
+          result: '他站起来答了，答案是对的，但说话语气跟平时完全不一样——没有玩笑，没有多余的废话。坐下后他继续翻课本，安静得不像他自己。',
+          effect: { classGrades: 1, setChain: { type: 'sun_haoyu_silence', firstChoice: 'opt2', checkWeek: 28 } }
+        },
+        {
+          text: '开玩笑说“今天怎么蔫了？谁把你嘴堵上了？”',
+          result: '旁边几个同学笑了起来。他跟着咧了一下嘴：“老师你可真逗。”但说完就又趴下了。那天剩下的时间他没再跟任何人说话，放学时背着书包走得很快。',
+          effect: { trust: { 12: -3 }, studentMentalMap: { 12: -2 }, setChain: { type: 'sun_haoyu_silence', firstChoice: 'opt3', checkWeek: 28 } }
+        }
+      ]
+    }
+  },
 };
 
 // ============ 链式事件后续（验证后触发） ============
@@ -776,6 +1042,247 @@ export const chainFollowupEvents = {
     segs: [{ type: 'scene', text: '—— 教室 · 早读 ——' }, { type: 'narrator', text: '早读铃响了两分钟，赵一鸣的座位还空着。你正要打电话给宿管，前门被推开了——他站在门口，脸色灰白，眼底的青黑色比半个月前更深，校服领子歪着，书包只挎了一边肩膀。他往座位走的时候脚步虚浮，手扶了一下课桌才站稳。' }, { type: 'narrator', text: '第一节数学课，你讲函数图像的平移变换。讲到一半，你注意到后排的赵一鸣一直在点头——不是在听，是撑不住。他的眼皮一次次合上，又一次次撑开，笔尖在本子上拖出一道歪歪扭扭的线。你停了几秒看着他。他似乎察觉到了，猛地坐直，可不到一分钟，脑袋又一点一点沉下去，最后整个人趴在了桌上，肩膀微微起伏——是睡着了。' }, { type: 'narrator', text: '你没有立刻叫醒他。旁边的孙浩宇犹豫着推了他一下，他没动。你又等了半分钟，走过去轻轻拍了拍他的胳膊。他抬起头，眼神涣散，额头上压出一道红印，嘴唇干裂起皮。「老师……」他声音发飘，显然还没完全醒，「我没睡，我就是……」后半句没说下去。你注意到他桌上没有早饭的痕迹——他大概又没吃。' }],
     choice: { prompt: '赵一鸣上课撑不住趴下了，明显是长期睡眠不足加上没吃早饭。等下课你怎么跟他谈？', options: [{ text: '「你的身体在替你喊停」，让他面对现实', result: '下课你把他叫到办公室，让他先喝了杯热水。他捧着杯子，手有点抖。「你的身体在替你喊停。」你说。他垂着眼，不说话。「凌晨两点睡，不吃早饭，你觉得是在努力，其实是在把自己烧干。」他没有反驳，也没有点头。你换了个说法：「你的错题本我看过，做得很认真。但你犯困的时候做的那些题，第二天全忘了——等于白做。」他的手攥紧了杯子。你站起来前说了一句：「从今天开始，十二点之前必须关灯。做不完的作业，我给你减。」他终于抬起头，眼眶是红的，但没有哭。', effect: { trust: { 6: 4 }, studentMental: 3, endChain: true } }, { text: '帮他列一个作息表，把凌晨学习挪到白天效率高的时段', result: '你拿了一张白纸，跟他一起算时间账：六点起床，七点到校，十二节课加自习，晚十点回宿舍。你把每个时段的学习效率标了出来——上午高、下午中、晚自习后期低。「你凌晨两点做的题，效率不到白天的三分之一。」你画了个圈，「把这两个小时挪到下午大课间，效果好三倍，还能多睡两小时。」他看着那张表，沉默了很久，最后说了一句：「老师，我怕睡早了做不完……」「做不完是作业的问题，不是你的问题。」你说。他点了点头，把那张表叠好，放进了口袋里。', effect: { trust: { 6: 3 }, classGrades: 2, studentMental: 2, endChain: true } }, { text: '先不谈作息，跟他聊聊「努力了但没结果」这件事', result: '你坐在他对面，没有先提作息的事。「赵一鸣，」你说，「你是不是觉得，自己已经很努力了，但成绩就是不动？」他的肩膀抖了一下，没有抬头。「我见过很多学生，」你说，「有些人真不努力，成绩差，那叫活该。但有些人拼了命，分数就是不动——这不叫你不行，这叫方法错了。」他终于开口，声音很哑：「那怎么改？」「这个我们慢慢来，」你说，「但第一条，活着才有资格谈努力。你把自己累垮了，谁来考你的试？」他嘴唇动了一下，嘴角有一个很小的弧度，算不上笑，但不是之前那种绷着的表情了。', effect: { trust: { 6: 3 }, mental: 2, endChain: true } }] }
   },
+  // ========== 以下 8 条为学生个人线第二幕（Kimi 剧情，2026-08-15 录入）==========
+  lin_mobai_novel_ok_s1: {
+    id: 'chain_lin_mobai_novel_ok_s1',
+    title: '深蓝色笔记本',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 月考前一天 ——' },
+      { type: 'narrator', text: '明天月考。林墨白从下午开始就反复翻看同一页笔记，手指无意识地抠着笔杆。课间没出去，坐在座位上发呆，水杯盖拧开又拧上了三次。' },
+      { type: 'narrator', text: '你走过去，她抬头看你，嘴唇动了动没出声。桌上摊着一张去年月考卷，分数那栏被涂改液盖掉了。' }
+    ],
+    choice: {
+      prompt: '考前一天，你怎么办？',
+      options: [
+        {
+          text: '不提考试，问她周记里那段描写后来写了没',
+          result: '她沉默几秒，从抽屉拿出深蓝色笔记本翻到一页递给你。你认真看了两分钟，说“这个转折很自然”。她抿了抿嘴没笑，但肩膀松了下来。那天晚自习她做错的题恢复到了正常水平。',
+          effect: { trust: { 1: 4 }, studentMentalMap: { 1: 3 }, endChain: true }
+        },
+        {
+          text: '拍肩说“别紧张，正常发挥就行”',
+          result: '她点了点头，但你走开后她又开始反复翻那页笔记。月考成绩还是班里第一，但看到分数时没什么表情，只是把卷子叠好收起来。',
+          effect: { endChain: true }
+        },
+        {
+          text: '在班里说“大家跟林墨白学学”',
+          result: '她低着头没吭声，握笔的手指发白。第二天考试她提前十五分钟交卷，成绩掉了八名。办公室里她站在你面前说“对不起”，然后就不说话了。',
+          effect: { trust: { 1: -4 }, studentMentalMap: { 1: -3 }, endChain: true }
+        }
+      ]
+    }
+  },
+  chen_haoran_art_ok_s1: {
+    id: 'chain_chen_haoran_art_ok_s1',
+    title: '画纸上的篮球场',
+    segs: [
+      { type: 'scene', text: '—— 办公室 · 下午 ——' },
+      { type: 'narrator', text: '陈浩然的父亲来了。一个身材魁梧的男人，穿着洗得发白的夹克，坐在你对面时局促地搓着手：“老师，他是不是又不听话了？”' },
+      { type: 'narrator', text: '你正要回答，陈浩然站在办公桌旁边低着头。他父亲一眼瞥到他校服口袋里露出一角的画本，伸手就抽了出来，翻开看了两页，脸色沉了下来。' }
+    ],
+    choice: {
+      prompt: '他父亲盯着画本，你怎么做？',
+      options: [
+        {
+          text: '接过画本，跟他父亲说“这是特长，不是不务正业”',
+          result: '你把画本翻到战术跑位那页：“他画篮球战术比有些教练画得还清楚。”他父亲张了张嘴，看了看儿子又看了看你，最后把画本放回桌上。陈浩然始终没抬头，但你看到他攥着的拳头松开了。',
+          effect: { trust: { 2: 4 }, cohesion: 2, endChain: true }
+        },
+        {
+          text: '岔开话题，先把重点拉回成绩上',
+          result: '你说“先聊成绩的事吧”，把他父亲的注意力引开了。陈浩然趁机把画本塞回口袋。谈话结束后他走到门口，回头看了你一眼，嘴动了动，最后什么也没说。',
+          effect: { endChain: true }
+        },
+        {
+          text: '没拦着，让他父亲自己处理',
+          result: '他父亲把画本摔在桌上：“整天画这些有啥用！”陈浩然站在那里一动不动，脸上没有表情。他父亲走后，他把画本捡起来，撕了那几页塞进垃圾桶。',
+          effect: { trust: { 2: -4 }, studentMentalMap: { 2: -3 }, endChain: true }
+        }
+      ]
+    }
+  },
+  shen_zhixia_voice_ok_s1: {
+    id: 'chain_shen_zhixia_voice_ok_s1',
+    title: '范文与数学卷',
+    segs: [
+      { type: 'scene', text: '—— 办公室 · 中午 ——' },
+      { type: 'narrator', text: '沈知夏来交周记，你翻开看了一眼。这周她写得很短，只有几行，最后一句是“我爸说写东西不能当饭吃”。字迹比平时用力，有几个字的笔划压得很重。' },
+      { type: 'narrator', text: '她站在桌边等你看完，眼眶有点红但没有哭。她开口时声音很轻：“老师，我爸让我把网上的小说删了。”' }
+    ],
+    choice: {
+      prompt: '她说父亲要她删掉小说，你怎么回应？',
+      options: [
+        {
+          text: '问她“你自己想怎么办”，听她说完再给建议',
+          result: '她沉默了很久，然后说：“我不想删，但我不想让我爸生气。”你说：“先别急着删，我跟你爸聊聊？”她摇头：“不用了老师，我自己能处理。”她走的时候脚步比来时轻了一些，下午你看到她在课间偷偷打开手机，打了一段字又关掉了。',
+          effect: { trust: { 5: 4 }, studentMentalMap: { 5: 3 }, endChain: true }
+        },
+        {
+          text: '说“你爸也是为你好，先把精力放在学习上”',
+          result: '她低下头，“嗯”了一声。你不确定她听进去了还是只是不想争辩。她走后你翻了翻她交的周记，最后一行被涂改液盖住了，隐约能看出原来写的是“可是我做不到”。',
+          effect: { endChain: true }
+        },
+        {
+          text: '说“现实点，写作什么时候都能捡起来”',
+          result: '她愣了一下，然后笑了笑：“老师说得对。”那个笑很淡，你几乎看不出表情变化。她走了之后你才发现，她把周记本留在了桌上——以前她都是自己收走的。',
+          effect: { trust: { 5: -3 }, studentMentalMap: { 5: -2 }, endChain: true }
+        }
+      ]
+    }
+  },
+  su_wanqing_burden_ok_s1: {
+    id: 'chain_su_wanqing_burden_ok_s1',
+    title: '班长也是人',
+    segs: [
+      { type: 'scene', text: '—— 办公室 · 放学后 ——' },
+      { type: 'narrator', text: '放学后苏晚晴来交班务日志。你注意到她把日志放在桌上就往后退了一步，像是怕多待一秒就会被你留下来说话。她比上学期末瘦了一点，校服领口空了一圈。' },
+      { type: 'narrator', text: '你翻开日志，最后一页的字迹比前面潦草了很多，有几处涂改。她站在桌边等你过目，手指无意识地揪着校服袖口。' }
+    ],
+    choice: {
+      prompt: '你想跟她说什么？',
+      options: [
+        {
+          text: '放下日志，问她“最近睡得怎么样”',
+          result: '她没想到你会问这个，愣了几秒。然后低下头说：“还行……就是有时候躺着想事情。”你说：“班长也是人，扛不住的时候可以说。”她没接话，但点了点头。走到门口时她停了一下，回头说了句“老师，那个……谢谢”，声音很轻。',
+          effect: { trust: { 3: 4 }, studentMentalMap: { 3: 3 }, endChain: true }
+        },
+        {
+          text: '确认日志没问题，让她早点回去',
+          result: '她说了句“好的老师”就走了。脚步声在走廊里渐渐远了。你看着日志上潦草的字迹，想叫住她再说点什么，但最后没开口。',
+          effect: { endChain: true }
+        },
+        {
+          text: '夸她“班务日志做得越来越好了”',
+          result: '她“嗯”了一声，嘴角勉强扯了一下。第二天她在课间又多揽了一个收餐费的活。你听黄诗琪小声跟刘诗雨嘀咕：“班长是不是又瘦了？”',
+          effect: { studentMentalMap: { 3: -2 }, trust: { 3: -1 }, endChain: true }
+        }
+      ]
+    }
+  },
+
+  // ========== 刘诗雨（id:9）仓鼠 验证 W23 ==========
+  liu_shiyu_soft_ok_s1: {
+    id: 'chain_liu_shiyu_soft_ok_s1',
+    title: '仓鼠',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 课间 ——' },
+      { type: 'narrator', text: '课间你路过刘诗雨座位，看到她正趴在桌上，肩膀一抖一抖的。旁边的黄诗琪在递纸巾，小声说着什么。你停下脚步，刘诗雨感觉到你在看她，抬起头擦了擦眼睛：“老师，我没事。”' },
+      { type: 'narrator', text: '她鼻子红红的，桌上摊着一张数学卷子，最后一道大题还是空的。黄诗琪看了你一眼，用口型说了句“又想家了”。' }
+    ],
+    choice: {
+      prompt: '她又哭了，你怎么做？',
+      options: [
+        {
+          text: '搬个凳子坐到她旁边，不说话，陪她一会儿',
+          result: '你坐下来，什么都没说。她低着头擦了一会儿眼泪，然后小声说：“老师，我妈今天给我打电话，说家里暖气坏了，突然就……”她没说完，但你懂了。你在她旁边坐了大概五分钟，直到她自己拿起笔开始做那道空着的大题。',
+          effect: { trust: { 9: 4 }, studentMentalMap: { 9: 3 }, endChain: true }
+        },
+        {
+          text: '拍拍她的肩说“想家很正常，坚持一下”',
+          result: '她点了点头，“嗯”了一声。黄诗琪看了你一眼没说话。刘诗雨擦干眼泪拿起了笔，但那道大题她算了两遍都没算对，最后在卷子上画了个问号。',
+          effect: { endChain: true }
+        },
+        {
+          text: '说“都多大了一直哭，同学看着呢”',
+          result: '她赶紧擦了擦眼睛，低下头不说话了。黄诗琪瞪了你一眼——你不确定她是不是故意的。那之后刘诗雨再没在教室里哭过，但你发现她开始咬指甲了，十个指甲啃得坑坑洼洼。',
+          effect: { trust: { 9: -4 }, studentMentalMap: { 9: -3 }, endChain: true }
+        }
+      ]
+    }
+  },
+
+  // ========== 黄诗琪（id:7）传单 验证 W26 ==========
+  huang_shiqi_stay_ok_s1: {
+    id: 'chain_huang_shiqi_stay_ok_s1',
+    title: '传单',
+    segs: [
+      { type: 'scene', text: '—— 走廊 · 放学后 ——' },
+      { type: 'narrator', text: '放学后你在走廊尽头的窗边看到黄诗琪一个人站着，手里攥着手机，屏幕亮着但你离得远看不清。她听到脚步声回头，飞快地把手机塞进口袋：“老师，你也没走啊？”语气比平时轻了很多。' },
+      { type: 'narrator', text: '她靠着窗台，手里无意识地撕着一张纸条，已经撕成了碎末。你走近时她把手攥了起来，纸屑藏在掌心里。' }
+    ],
+    choice: {
+      prompt: '她一个人待着，你要不要说什么？',
+      options: [
+        {
+          text: '站到她旁边，等她先开口',
+          result: '沉默了大概一分钟。她先说话了，声音闷闷的：“老师，我爸妈昨晚吵架了，摔了东西。”你“嗯”了一声，没追问。她又沉默了一会儿说：“我其实不想走。”这次声音更轻了，像是说给自己听。你没接话，但她的肩膀慢慢松了下来。',
+          effect: { trust: { 7: 4 }, studentMentalMap: { 7: 3 }, endChain: true }
+        },
+        {
+          text: '说“早点回去吧，别一个人待着”',
+          result: '她“嗯”了一声，站直了身体。走了两步又回头：“老师，我没事啊。”语气恢复了平时的样子，但那个笑容比平时快了很多，也收得很快。',
+          effect: { endChain: true }
+        },
+        {
+          text: '说“出国的事定了就别多想了”',
+          result: '她嘴角抽了一下：“行吧。”然后头也不回地走了。第二天她来得格外早，化了一点淡妆——以前她不化妆的。课上她跟孙浩宇聊了一整节课的出国购物清单，笑得比谁都大声。',
+          effect: { trust: { 7: -3 }, studentMentalMap: { 7: -3 }, endChain: true }
+        }
+      ]
+    }
+  },
+
+  // ========== 王博文（id:8）举手 验证 W27 ==========
+  wang_bowen_light_ok_s1: {
+    id: 'chain_wang_bowen_light_ok_s1',
+    title: '举手',
+    segs: [
+      { type: 'scene', text: '—— 教室 · 晚自习 ——' },
+      { type: 'narrator', text: '晚自习时你巡到王博文那桌，看到他桌上除了作业还摊着一个小本子。你走近看了一眼——上面记着班里每个组员的错题进度，字迹工整，还用不同颜色的笔做了标记。' },
+      { type: 'narrator', text: '他注意到你在看，赶紧要把本子合上。“老师，我就是……随便记记。”他的声音很小，但不像上次那么慌了。' }
+    ],
+    choice: {
+      prompt: '他在默默做事，你怎么回应？',
+      options: [
+        {
+          text: '说“这个记法挺好，可以分享给其他组长”',
+          result: '他愣了一下，然后小声说“行”。第二天他把本子整理了一遍，在课间递给了苏晚晴。苏晚晴翻了两页，抬头看了他一眼说“谢谢”。他“嗯”了一声就回了座位，但你看到他坐下时嘴角弯了一下。',
+          effect: { trust: { 8: 3 }, cohesion: 3, endChain: true }
+        },
+        {
+          text: '点点头说“继续保持”',
+          result: '他说了句“好的老师”，然后把本子收进了抽屉。后来你还是从苏晚晴那里听到，他一直在帮第三组整理错题——但没跟别人提过。',
+          effect: { trust: { 8: 1 }, endChain: true }
+        },
+        {
+          text: '说“晚自习别搞这些，专心做自己的题”',
+          result: '他“哦”了一声，把本子塞进书包。之后几天他还是安静地坐在角落，但桌上只剩课本和试卷了。你路过时他抬头看了你一眼，又很快低下去了。',
+          effect: { trust: { 8: -3 }, studentMentalMap: { 8: -2 }, endChain: true }
+        }
+      ]
+    }
+  },
+
+  // ========== 孙浩宇（id:12）沉默 验证 W28 ==========
+  sun_haoyu_silence_ok_s1: {
+    id: 'chain_sun_haoyu_silence_ok_s1',
+    title: '沉默',
+    segs: [
+      { type: 'scene', text: '—— 操场 · 体育课 ——' },
+      { type: 'narrator', text: '体育课你在操场边站了一会儿。孙浩宇在打篮球，跟平时一样闹，进了球还冲陈浩然比了个手势。但你注意到他休息时一个人走到场边喝水，没有像往常一样凑到人群里。' },
+      { type: 'narrator', text: '他坐在看台阶上，把水杯放在膝盖上，盯着操场发了一会儿呆。然后掏出手机看了一眼，又放回口袋。表情说不上低落，但确实不像平时那个一刻不停说话的孙浩宇。' }
+    ],
+    choice: {
+      prompt: '他独处的样子让你想跟他说点什么？',
+      options: [
+        {
+          text: '走过去坐他旁边，说“你不用一直逗大家笑”',
+          result: '他扭头看你，愣了一下。你接着说：“你知道吧，你不说话的时候，大家也不会觉得你不在。”他没接话，低头拧水瓶盖子。拧了好一会儿，他才开口：“老师，你是第一个跟我说这种话的。”他的声音很轻，没有一点平时贫嘴的影子。',
+          effect: { trust: { 12: 4 }, studentMentalMap: { 12: 3 }, endChain: true }
+        },
+        {
+          text: '走过去问“今天打球状态不错”',
+          result: '他咧嘴一笑：“那是，手感来了挡不住。”然后站起来拍拍裤子跑了回去。你看他跑回去的样子跟平时没什么两样，但刚才独坐的那几分钟像是没发生过。',
+          effect: { endChain: true }
+        },
+        {
+          text: '拍他脑袋说“怎么又一个人待着，话痨人设崩了？”',
+          result: '他“嗨”了一声，跳起来：“老师你这话说的，我那叫蓄力！”然后跑回球场大声嚷嚷起来。但你走开时回头看了一眼——他又停下了动作，站在三分线外没动。',
+          effect: { trust: { 12: -3 }, studentMentalMap: { 12: -2 }, endChain: true }
+        }
+      ]
+    }
+  },
 };
 
 // ============ 核心函数 ============
@@ -849,7 +1356,9 @@ function _evaluateChainBranch(chain, state) {
     }
   }
 
-  if (['zhang_haotian_stray_cat', 'he_mengyao_past_shadow', 'zhou_zixuan_indie_game', 'zhao_yiming_burnout'].includes(chain.type)) {
+  if (['zhang_haotian_stray_cat', 'he_mengyao_past_shadow', 'zhou_zixuan_indie_game', 'zhao_yiming_burnout',
+      'lin_mobai_novel', 'chen_haoran_art', 'shen_zhixia_voice', 'su_wanqing_burden',
+      'liu_shiyu_soft', 'huang_shiqi_stay', 'wang_bowen_light', 'sun_haoyu_silence'].includes(chain.type)) {
     // 个人线（Kimi 剧情）：单一 followup，固定走 ok 分支
     return 'ok';
   }
