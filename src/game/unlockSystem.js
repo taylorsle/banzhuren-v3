@@ -1,6 +1,6 @@
 // 学生信息解锁系统
 // 每个学生有多个解锁等级，控制显示的信息粒度
-import TalkData from '../data/talkData.js'
+import TalkData from '../data/talkData.js';
 
 export default {
   // 解锁等级定义
@@ -10,7 +10,7 @@ export default {
     2: { name: '熟悉', desc: '了解了一些基本性格' },
     3: { name: '了解', desc: '比较清楚对方的性格和情况' },
     4: { name: '深入', desc: '知道了一些背景和心事' },
-    5: { name: '知心', desc: '对方愿意对你敞开心扉' }
+    5: { name: '知心', desc: '对方愿意对你敞开心扉' },
   },
 
   // 每个学生的外观描述（肉眼可见，初始解锁）
@@ -26,7 +26,7 @@ export default {
     9: '个子小小的，眼睛圆圆的，看起来很乖巧。',
     10: '个子很高，表情冷冷的，身上有股不好惹的气质。',
     11: '总是看着窗外，眼神很淡，给人一种距离感。',
-    12: '总是在笑，话很多，喜欢跟周围的人打闹。'
+    12: '总是在笑，话很多，喜欢跟周围的人打闹。',
   },
 
   // 每个等级解锁的内容（按学生定制）
@@ -49,7 +49,7 @@ export default {
     9: '看起来很乖的样子，应该挺听话的。',
     10: '看起来不太好接近，有点凶。',
     11: '感觉挺神秘的，总是一个人待着。',
-    12: '挺活泼的，话很多的样子。'
+    12: '挺活泼的，话很多的样子。',
   },
 
   // 基础标签（level 2，只显示1个最明显的）
@@ -65,7 +65,7 @@ export default {
     9: '很听话',
     10: '叛逆',
     11: '独来独往',
-    12: '话多'
+    12: '话多',
   },
 
   // 成绩大致水平（level 2 解锁）
@@ -81,7 +81,7 @@ export default {
     9: '成绩较好',
     10: '成绩差',
     11: '成绩中等偏上',
-    12: '成绩中等偏下'
+    12: '成绩中等偏下',
   },
 
   // 心理状态大致判断（level 3 解锁）
@@ -97,7 +97,7 @@ export default {
     9: '感觉有点脆弱',
     10: '看不太出来',
     11: '感觉有心事',
-    12: '看起来挺乐观的'
+    12: '看起来挺乐观的',
   },
 
   // 获取学生当前解锁等级
@@ -134,7 +134,7 @@ export default {
       impression: unlockLevel >= 1 ? this.firstImpressions[student.id] : null,
       primaryTag: unlockLevel >= 2 ? this.primaryTags[student.id] : null,
       gradeLevel: unlockLevel >= 2 ? this.gradeLevels[student.id] : null,
-      tags: unlockLevel >= 3 ? student.tags.slice(0, 2) : (unlockLevel >= 2 ? [this.primaryTags[student.id]] : []),
+      tags: unlockLevel >= 3 ? student.tags.slice(0, 2) : unlockLevel >= 2 ? [this.primaryTags[student.id]] : [],
       mentalJudgement: unlockLevel >= 3 ? this.mentalJudgements[student.id] : null,
       showMentalBar: unlockLevel >= 3,
       showGradeBar: unlockLevel >= 2,
@@ -145,7 +145,7 @@ export default {
       hiddenSecret: unlockLevel >= 5 ? student.hidden.secret : null,
       // 好感度显示
       showTrust: unlockLevel >= 2,
-      trustLevel: unlockLevel >= 2 ? TalkData.getTrustLevel(trust) : null
+      trustLevel: unlockLevel >= 2 ? TalkData.getTrustLevel(trust) : null,
     };
 
     return info;
@@ -155,53 +155,53 @@ export default {
   // 满足条件时，原有负面特质会被正面特质替换
   traitTransformations: {
     // 聪明但懒 → 自律学霸（成绩提升 + 服从提升）
-    '聪明但懒': {
+    聪明但懒: {
       to: '自律学霸',
       condition: (s) => s.stats.grades >= 75 && s.stats.obedience >= 60,
-      removeTags: ['聪明但懒', '游戏宅']
+      removeTags: ['聪明但懒', '游戏宅'],
     },
     // 叛逆 → 懂事（服从提升 + 好感提升）
-    '叛逆': {
+    叛逆: {
       to: '懂事',
       condition: (s, trust) => s.stats.obedience >= 55 && (trust || 0) >= 50,
-      removeTags: ['叛逆', '打架']
+      removeTags: ['叛逆', '打架'],
     },
     // 自卑 → 自信（心理状态提升）
-    '自卑': {
+    自卑: {
       to: '自信',
       condition: (s) => s.stats.mental >= 65,
-      removeTags: ['自卑']
+      removeTags: ['自卑'],
     },
     // 成绩吊车尾 → 努力型（成绩提升）
-    '成绩吊车尾': {
+    成绩吊车尾: {
       to: '努力型',
       condition: (s) => s.stats.grades >= 55,
-      removeTags: ['成绩吊车尾']
+      removeTags: ['成绩吊车尾'],
     },
     // 敏感 → 坚强（心理状态提升）
-    '敏感': {
+    敏感: {
       to: '坚强',
       condition: (s) => s.stats.mental >= 75,
-      removeTags: ['敏感']
+      removeTags: ['敏感'],
     },
     // 爱哭 → 独立（心理状态提升 + 服从提升）
-    '爱哭': {
+    爱哭: {
       to: '独立',
       condition: (s) => s.stats.mental >= 70 && s.stats.obedience >= 85,
-      removeTags: ['爱哭', '依赖心强']
+      removeTags: ['爱哭', '依赖心强'],
     },
     // 透明人 → 活跃（好感提升）
-    '透明人': {
+    透明人: {
       to: '活跃',
       condition: (s, trust) => (trust || 0) >= 60,
-      removeTags: ['透明人']
+      removeTags: ['透明人'],
     },
     // 娇气 → 懂事（服从提升）
-    '娇气': {
+    娇气: {
       to: '懂事',
       condition: (s) => s.stats.obedience >= 75,
-      removeTags: ['娇气']
-    }
+      removeTags: ['娇气'],
+    },
   },
 
   // 检查并应用特质转变，返回 { changed, oldTags, newTags, transformDesc } 或 null
@@ -210,7 +210,7 @@ export default {
     for (const oldTag of student.tags) {
       const rule = this.traitTransformations[oldTag];
       if (rule && rule.condition(student, trust)) {
-        const newTags = student.tags.filter(t => !rule.removeTags.includes(t));
+        const newTags = student.tags.filter((t) => !rule.removeTags.includes(t));
         if (!newTags.includes(rule.to)) {
           newTags.push(rule.to);
         }
@@ -220,7 +220,7 @@ export default {
           newTag: rule.to,
           oldTags: [...student.tags],
           newTags: newTags,
-          transformDesc: `${student.name}发生了转变：「${oldTag}」→「${rule.to}」`
+          transformDesc: `${student.name}发生了转变：「${oldTag}」→「${rule.to}」`,
         };
       }
     }
@@ -233,7 +233,7 @@ export default {
     const newState = { ...state };
     const transforms = [];
     const targetSet = targetStudentIds ? new Set(targetStudentIds) : null;
-    newState.students = state.students.map(s => {
+    newState.students = state.students.map((s) => {
       // 如果指定了目标学生，只检查目标学生；否则检查全班
       if (targetSet && !targetSet.has(s.id)) return s;
       const trust = state.trustMap[s.id] || 20;
@@ -255,7 +255,7 @@ export default {
     const results = [];
 
     // 选择1-2个当前解锁等级最低的学生
-    const studentLevels = students.map(s => {
+    const studentLevels = students.map((s) => {
       const interactions = newInteractions[s.id] || 0;
       const trust = trustMap[s.id] || 20;
       const level = this.getUnlockLevel(s.id, interactions, trust, insight);
@@ -267,7 +267,7 @@ export default {
 
     // 随机选1-2个（洞察等级越高，选的越多）
     const count = insight >= 5 ? 2 : 1;
-    const candidates = studentLevels.filter(s => s.level < 5).slice(0, count + 2);
+    const candidates = studentLevels.filter((s) => s.level < 5).slice(0, count + 2);
     const selected = [];
     for (let i = 0; i < count && candidates.length > 0; i++) {
       const idx = Math.floor(Math.random() * candidates.length);
@@ -275,16 +275,16 @@ export default {
     }
 
     // 给选中的学生增加互动次数（模拟"观察到了一些东西"）
-    selected.forEach(s => {
+    selected.forEach((s) => {
       const current = newInteractions[s.id] || 0;
       newInteractions[s.id] = current + 1;
-      const student = students.find(st => st.id === s.id);
+      const student = students.find((st) => st.id === s.id);
       if (student) {
         results.push({
           name: student.name,
           id: s.id,
           newLevel: this.getUnlockLevel(s.id, newInteractions[s.id], trustMap[s.id] || 20, insight),
-          insight: this.firstImpressions[s.id] || '有了一些新的了解'
+          insight: this.firstImpressions[s.id] || '有了一些新的了解',
         });
       }
     });
@@ -293,5 +293,5 @@ export default {
     newState.observeResults = results;
 
     return newState;
-  }
+  },
 };
