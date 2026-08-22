@@ -379,9 +379,11 @@ function App() {
     setShowSaveModal(true);
   }, []);
 
-  // 结束游戏 / 查看总结
+  // 结束游戏 / 查看总结（二次确认，防止误触）
   const handleShowSummary = useCallback(() => {
-    setShowSummary(true);
+    if (window.confirm('确定要结束本学期并查看班级总结吗？')) {
+      setShowSummary(true);
+    }
   }, []);
 
   const handleSummaryRestart = useCallback(() => {
