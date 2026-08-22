@@ -619,7 +619,7 @@ export const emergencyEvents = [
         effect: { classGrades: -1 },
         aftermath: {
           weeksLater: 2,
-          text: '沈知夏发呆的次数越来越多了，有次早自习你发现她眼睛红红的，但你没问，她也没说。',
+          text: '后来你留意了一下，张昊天晚自习趴下的次数少了一些。有次早读他来得比谁都早，趴在桌上补觉，铃声一响就自己坐直了——那孩子心里其实有数。',
         },
       },
       {

@@ -7,3 +7,6 @@ release/
 .DS_Store
 Thumbs.db
 *.log
+
+# 临时构建产物
+dist_healthcheck_tmp/
