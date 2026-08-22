@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <!-- 班主任模拟器 favicon：红印章 + 书本 -->
+  <rect x="4" y="4" width="56" height="56" rx="12" fill="#8f3a2f"/>
+  <rect x="10" y="10" width="44" height="44" rx="8" fill="#c0563f"/>
+  <path d="M18 20h28v24H18z" fill="#f5ead8"/>
+  <path d="M32 20v24" stroke="#8f3a2f" stroke-width="2"/>
+  <path d="M22 26h7M22 30h7M22 34h5M35 26h7M35 30h7M35 34h5" stroke="#8f3a2f" stroke-width="2" stroke-linecap="round"/>
+</svg>
