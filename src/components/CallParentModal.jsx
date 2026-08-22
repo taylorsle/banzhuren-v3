@@ -1,9 +1,9 @@
-// 联系家长弹窗组件
-import React, { useState, useEffect } from 'react'
-import UnlockSystem from '../game/unlockSystem.js'
-import Icons from './icons.jsx'
+// 联系家长弹窗组件（UI改版）
+import React from 'react';
+import UnlockSystem from '../game/unlockSystem.js';
+import Icons from './icons.jsx';
 
-// 选择学生弹窗（用于联系家长）
+// 选择学生面板
 function CallParentSelectModal({ students, trustMap, interactionMap, insightLevel, onSelect, onClose }) {
   const getUnlockLevel = (student) => {
     const interactions = interactionMap[student.id] || 0;
@@ -18,126 +18,116 @@ function CallParentSelectModal({ students, trustMap, interactionMap, insightLeve
   };
 
   return (
-    <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">联系家长 - 选择学生</span>
-          <button className="modal-close" onClick={onClose}>
+    <div className="dialogue-panel-overlay">
+      <div className="dialogue-panel">
+        <div className="dialogue-panel-header">
+          <div className="dialogue-panel-avatar" style={{ background: 'var(--accent-blue)' }}>
+            {Icons.phone}
+          </div>
+          <div className="dialogue-panel-title">
+            <div className="dialogue-panel-name">联系家长</div>
+            <div className="dialogue-panel-sub">选择一位学生 · 消耗 AP 2</div>
+          </div>
+          <button className="dialogue-panel-close" onClick={onClose}>
             {Icons.close}
           </button>
         </div>
-        <div className="modal-body">
-          <div style={{ fontSize: '13px', color: 'var(--text-secondary)', marginBottom: '12px' }}>
+
+        <div className="dialogue-panel-body" style={{ paddingTop: 12 }}>
+          <div className="panel-dialogue-narrator" style={{ marginTop: 0 }}>
             你想给哪位学生的家长打电话？
           </div>
-          <div className="student-list">
-            {students.map(student => {
+          <div className="student-select-grid">
+            {students.map((student) => {
               const info = getDisplayInfo(student);
               const unlockLevel = getUnlockLevel(student);
               return (
-                <div
-                  key={student.id}
-                  className="student-list-item"
-                  onClick={() => onSelect(student.id)}
-                >
-                  <div className="student-avatar">{student.name.charAt(0)}</div>
-                  <div className="student-info">
-                    <div className="student-name">{student.name}</div>
-                    <div className="student-desc">
+                <div key={student.id} className="student-select-card" onClick={() => onSelect(student.id)}>
+                  <div className="student-avatar">
+                    {unlockLevel >= 1 ? student.name.charAt(0) : '?'}
+                  </div>
+                  <div className="student-select-info">
+                    <div className="student-select-name">{student.name}</div>
+                    <div className="student-select-desc">
                       {info.tags && info.tags.length > 0 ? info.tags.slice(0, 2).join(' · ') : '不太了解'}
                     </div>
                   </div>
-                  <div className="student-arrow">{Icons.chevronRight}</div>
                 </div>
               );
             })}
           </div>
         </div>
+
+        <div className="dialogue-panel-footer">
+          <button className="panel-end-btn" onClick={onClose}>取消</button>
+          <span style={{ fontSize: 11, color: 'var(--text-faint)' }}>{students.length} 位学生可选</span>
+        </div>
       </div>
     </div>
   );
 }
 
-// 通话对话弹窗
+// 通话对话面板
 function CallParentDialogModal({ student, callState, onContinue, onEnd }) {
   if (!student || !callState || callState.step !== 'call') return null;
 
   const { dialogLines, dialogIndex } = callState;
-  const currentLine = dialogLines[dialogIndex];
   const isLast = dialogIndex >= dialogLines.length - 1;
 
-  const speakerClass = currentLine.speaker === '你' ? 'self' :
-                      currentLine.speaker === '家长' ? 'teacher' : 'student';
-
   return (
-    <div className="modal-overlay">
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
-        <div className="modal-header">
-          <span className="modal-title">通话中 · {student.name}的家长</span>
-          <button className="modal-close" onClick={onEnd}>
+    <div className="dialogue-panel-overlay">
+      <div className="dialogue-panel">
+        {/* 头部 */}
+        <div className="dialogue-panel-header">
+          <div className="dialogue-panel-avatar" style={{ background: 'var(--accent-blue)' }}>
+            {Icons.phone}
+          </div>
+          <div className="dialogue-panel-title">
+            <div className="dialogue-panel-name">通话中 · {student.name}的家长</div>
+            <div className="dialogue-panel-sub">电话沟通中</div>
+          </div>
+          <button className="dialogue-panel-close" onClick={onEnd}>
             {Icons.close}
           </button>
         </div>
-        <div className="modal-body">
-          {/* 通话状态指示 */}
-          <div style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: '8px',
-            padding: '12px',
-            background: 'var(--bg-paper-dark)',
-            borderRadius: '8px',
-            marginBottom: '16px'
-          }}>
-            <div style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: '#e74c3c',
-              animation: 'blink 1.5s infinite'
-            }}></div>
-            <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>
-              通话进行中...
-            </span>
+
+        {/* 内容区 */}
+        <div className="dialogue-panel-body">
+          <div className="call-status">
+            <div className="call-status-dot"></div>
+            <span className="call-status-text">通话进行中 · {dialogIndex + 1} / {dialogLines.length}</span>
           </div>
 
-          {/* 对话内容 */}
-          <div className="talk-dialog-content">
-            <div className={`story-paragraph story-dialogue ${speakerClass}`}>
-              <span className="dialogue-speaker">{currentLine.speaker}：</span>
-              <span className="dialogue-text">{currentLine.text}</span>
-            </div>
-          </div>
-
-          {/* 进度指示 */}
-          <div style={{
-            display: 'flex',
-            justifyContent: 'center',
-            gap: '4px',
-            marginTop: '16px'
-          }}>
-            {dialogLines.map((_, i) => (
-              <div
-                key={i}
-                style={{
-                  width: '6px',
-                  height: '6px',
-                  borderRadius: '50%',
-                  background: i <= dialogIndex ? 'var(--accent-blue)' : 'var(--bg-paper-dark)'
-                }}
-              ></div>
-            ))}
-          </div>
+          {dialogLines.slice(0, dialogIndex + 1).map((line, i) => {
+            const isSelf = line.speaker === '你';
+            return (
+              <div key={i} className={`panel-dialogue ${isSelf ? 'self' : 'student'}`}>
+                <div className="panel-dialogue-bubble">
+                  <div style={{ fontSize: 11, opacity: 0.7, marginBottom: 2 }}>{line.speaker}</div>
+                  {line.text}
+                </div>
+              </div>
+            );
+          })}
         </div>
-        <div className="modal-footer">
-          <button className="btn-primary" onClick={onContinue}>
-            {isLast ? '结束通话' : '继续'}
-          </button>
+
+        {/* 底部 */}
+        <div className="dialogue-panel-footer">
+          <button className="panel-end-btn" onClick={onEnd}>挂断</button>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <div className="dialogue-dots">
+              {dialogLines.map((_, i) => (
+                <div key={i} className={`dialogue-dot ${i <= dialogIndex ? 'active' : ''}`}></div>
+              ))}
+            </div>
+            <button className="panel-continue-btn" onClick={onContinue}>
+              {isLast ? '结束通话' : '继续'}
+            </button>
+          </div>
         </div>
       </div>
     </div>
   );
 }
 
-export { CallParentSelectModal, CallParentDialogModal }
+export { CallParentSelectModal, CallParentDialogModal };

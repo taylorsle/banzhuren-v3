@@ -1,29 +1,25 @@
-// 右侧操作面板组件（周制行动点版）
-import React from 'react'
-import GameData from '../data/gameData.js'
-import GameState from '../game/gameState.js'
-import Icons from './icons.jsx'
+// 右侧操作面板组件（UI改版）
+import React from 'react';
+import GameData from '../data/gameData.js';
+import Icons from './icons.jsx';
 
-function RightSidebar({ gameState, onAction, onAdvanceWeek, disabled }) {
+function RightSidebar({ gameState, onAction, disabled }) {
   const allActions = GameData.actions;
-
-  // 周制下不再按 slot 过滤，全部操作都可用（受 AP 限制）
-  const availableActions = allActions;
 
   // 按类别分组
   const categories = {};
-  availableActions.forEach(action => {
+  allActions.forEach((action) => {
     if (!categories[action.category]) categories[action.category] = [];
     categories[action.category].push(action);
   });
   const categoryOrder = ['教学', '关怀', '管理'];
+  const categoryIcons = { 教学: 'book', 关怀: 'heart', 管理: 'users' };
 
   // AP 消耗 / 周限制检查
   const canAfford = (action) => {
     const ap = gameState.actionPoints || 0;
     const cost = action.cost?.ap || 0;
     if (cost > 0 && ap < cost) return false;
-    // 班会每周限 1 次
     if (action.id === 'class_meeting' && gameState.classMeetingThisWeek) return false;
     return true;
   };
@@ -31,93 +27,65 @@ function RightSidebar({ gameState, onAction, onAdvanceWeek, disabled }) {
   const isVacation = [20, 21].includes(gameState.weekIndex);
   const isGaokao = gameState.weekIndex === 40;
   const apExhausted = (gameState.actionPoints || 0) === 0;
+  const weekIndex = gameState.weekIndex || 1;
 
   return (
     <aside className="sidebar-right">
-      {/* 当前状态卡片（周制） */}
-      <div className="current-slot-card" style={{ borderLeftColor: isGaokao ? '#c0392b' : isVacation ? '#16a085' : '#2980b9' }}>
-        <div className="slot-header">
-          <span className="slot-icon">{isGaokao ? '🎓' : isVacation ? '🏖️' : '📅'}</span>
-          <div>
-            <div className="slot-name" style={{ color: isGaokao ? '#c0392b' : isVacation ? '#16a085' : '#2980b9' }}>
-              第 {gameState.weekIndex || 1} 周
-            </div>
-            <div className="slot-time">
-              {isGaokao ? '高考周' : isVacation ? '寒假' : '教学周'} · AP {gameState.actionPoints || 0}/{gameState.maxActionPoints || 14}
-            </div>
+      {/* 周进度卡片 */}
+      <div className="week-progress-card">
+        <div className="week-progress-icon">{Icons.calendar}</div>
+        <div className="week-progress-info">
+          <div className="week-progress-label">当前进度</div>
+          <div className="week-progress-value">
+            第 {weekIndex} 周
+            <small>
+              · {isGaokao ? '高考周' : isVacation ? '寒假' : apExhausted ? 'AP 已用尽' : `剩 ${gameState.actionPoints} AP`}
+            </small>
           </div>
         </div>
-        {apExhausted && !isGaokao && (
-          <div className="slot-hint" style={{ color: '#e67e22' }}>
-            本周精力已用完，可以推进到下周结算
-          </div>
-        )}
-        {isGaokao && (
-          <div className="slot-hint" style={{ color: '#c0392b' }}>
-            高考周，AP=0，直接结算高考
-          </div>
-        )}
       </div>
 
-      <div className="sidebar-section">
-        <div className="section-title">本周操作</div>
-        {availableActions.length === 0 ? (
-          <div className="no-actions-hint">暂无可用操作</div>
-        ) : (
-          categoryOrder.map(category => (
-            categories[category] && (
-              <div key={category} className="action-category">
-                <div className="action-category-title">{category}</div>
-                {categories[category].map(action => {
+      {/* 操作分类卡片 */}
+      {categoryOrder.map(
+        (category) =>
+          categories[category] && (
+            <div key={category} className="action-card">
+              <div className="action-card-header">
+                <span className="action-card-icon">{Icons[categoryIcons[category]]}</span>
+                <span className="action-card-title">{category}</span>
+              </div>
+              <div className="action-card-body">
+                {categories[category].map((action) => {
                   const affordable = canAfford(action);
+                  const costAp = action.cost?.ap || 0;
                   return (
                     <button
                       key={action.id}
-                      className="action-btn"
+                      className="action-item"
                       onClick={() => onAction(action.id)}
                       disabled={disabled || !affordable}
                       title={!affordable ? 'AP 不足或已达本周上限' : action.description}
                     >
-                      <div className="action-btn-header">
-                        <span className="action-btn-icon">
-                          {Icons[action.icon] || Icons.book}
-                        </span>
-                        <span className="action-btn-name">{action.name}</span>
+                      <span className="action-item-icon">{Icons[action.icon] || Icons.book}</span>
+                      <div className="action-item-body">
+                        <div className="action-item-name">
+                          {action.name}
+                          {action.id === 'class_meeting' && (
+                            <span className="action-item-limited">每周1次</span>
+                          )}
+                        </div>
+                        <div className="action-item-desc">{action.description}</div>
                       </div>
-                      <div className="action-btn-desc">{action.description}</div>
-                      <div className="action-btn-cost">
-                        {action.cost.ap > 0 && <span className="cost-item ap">AP -{action.cost.ap}</span>}
-                      </div>
+                      {costAp > 0 && <span className="action-item-cost">AP -{costAp}</span>}
                     </button>
                   );
                 })}
               </div>
-            )
-          ))
-        )}
-      </div>
-
-      {/* 推进到下周提示（已移至中央区域） */}
-      <div className="sidebar-section">
-        <div style={{
-          width: '100%',
-          padding: '10px',
-          background: apExhausted ? 'rgba(230, 126, 34, 0.12)' : 'rgba(41, 128, 185, 0.08)',
-          border: '1px dashed ' + (apExhausted ? '#e67e22' : '#2980b9'),
-          borderRadius: '6px',
-          textAlign: 'center',
-          fontSize: '12px',
-          color: apExhausted ? '#e67e22' : 'var(--text-faint)'
-        }}>
-          {isGaokao
-            ? '← 点击中央区域进入高考'
-            : apExhausted
-              ? '← AP 已用尽，点击中央区域推进到下周'
-              : `还有 ${gameState.actionPoints} AP · 点击中央区域推进到下周`}
-        </div>
-      </div>
+            </div>
+          )
+      )}
     </aside>
   );
 }
 
-export default RightSidebar
+export default RightSidebar;

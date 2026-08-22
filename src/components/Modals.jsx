@@ -1,8 +1,8 @@
 // 弹窗组件集合
-import React from 'react'
-import UnlockSystem from '../game/unlockSystem.js'
-import Icons from './icons.jsx'
-import GameState from '../game/gameState.js'
+import React from 'react';
+import UnlockSystem from '../game/unlockSystem.js';
+import Icons from './icons.jsx';
+import GameState from '../game/gameState.js';
 
 // 学生详情弹窗
 function StudentModal({ student, insightLevel, trust, interactions, examHistory, onClose }) {
@@ -11,29 +11,28 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
   const unlockLevel = UnlockSystem.getUnlockLevel(student.id, interactions, trust, insightLevel);
   const info = UnlockSystem.getStudentDisplayInfo(student, unlockLevel, trust);
 
-  const renderUnknown = (text) => (
-    <span style={{ color: 'var(--text-faint)', fontStyle: 'italic' }}>{text}</span>
-  );
+  const renderUnknown = (text) => <span style={{ color: 'var(--text-faint)', fontStyle: 'italic' }}>{text}</span>;
 
   const renderStatBar = (label, value, color, showValue) => (
     <div className="stat-bar-item">
       <span className="stat-bar-label">{label}</span>
       <div className="stat-bar-track">
         {showValue ? (
-          <div className="stat-bar-fill" style={{ width: `${value}%`, background: color || 'var(--accent-blue)' }}></div>
+          <div
+            className="stat-bar-fill"
+            style={{ width: `${value}%`, background: color || 'var(--accent-blue)' }}
+          ></div>
         ) : (
           <div className="stat-bar-fill unknown" style={{ width: '100%', background: 'var(--bg-paper-dark)' }}></div>
         )}
       </div>
-      <span className="stat-bar-value">
-        {showValue ? Math.round(value) : '???'}
-      </span>
+      <span className="stat-bar-value">{showValue ? Math.round(value) : '???'}</span>
     </div>
   );
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">学生档案</span>
           <button className="modal-close" onClick={onClose}>
@@ -46,13 +45,17 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
             <div className="student-detail-avatar">{student.name.charAt(0)}</div>
             <div className="student-detail-basic">
               <div className="student-detail-name">{student.name}</div>
-              <div className="student-detail-seat">{student.seat} · {student.gender}生</div>
-              <div style={{
-                fontSize: '11px',
-                color: 'var(--accent-gold)',
-                marginTop: '4px',
-                fontFamily: "'Noto Sans SC', sans-serif"
-              }}>
+              <div className="student-detail-seat">
+                {student.seat} · {student.gender}生
+              </div>
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--accent-gold)',
+                  marginTop: '4px',
+                  fontFamily: "'Noto Sans SC', sans-serif",
+                }}
+              >
                 了解程度：{info.unlockName}（Lv.{unlockLevel}）
               </div>
             </div>
@@ -71,19 +74,23 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
               {info.tags && info.tags.length > 0 ? (
                 <div className="student-tags">
                   {info.tags.map((tag, i) => (
-                    <span key={i} className="student-tag">{tag}</span>
+                    <span key={i} className="student-tag">
+                      {tag}
+                    </span>
                   ))}
                 </div>
               ) : (
                 renderUnknown('尚不了解...')
               )}
               {unlockLevel < 3 && unlockLevel > 0 && (
-                <div style={{
-                  fontSize: '11px',
-                  color: 'var(--text-faint)',
-                  marginTop: '8px',
-                  fontStyle: 'italic'
-                }}>
+                <div
+                  style={{
+                    fontSize: '11px',
+                    color: 'var(--text-faint)',
+                    marginTop: '8px',
+                    fontStyle: 'italic',
+                  }}
+                >
                   多互动了解更多...
                 </div>
               )}
@@ -100,13 +107,15 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
               {renderStatBar('潜力值', student.stats.potential, 'var(--accent-green)', info.showFullStats)}
             </div>
             {!info.showGradeBar && (
-              <div style={{
-                fontSize: '11px',
-                color: 'var(--text-faint)',
-                marginTop: '8px',
-                fontStyle: 'italic',
-                textAlign: 'center'
-              }}>
+              <div
+                style={{
+                  fontSize: '11px',
+                  color: 'var(--text-faint)',
+                  marginTop: '8px',
+                  fontStyle: 'italic',
+                  textAlign: 'center',
+                }}
+              >
                 多接触才能了解学生的真实情况...
               </div>
             )}
@@ -118,7 +127,7 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
             {examHistory && examHistory.length > 0 ? (
               <div className="student-exam-history">
                 {examHistory.map((exam, idx) => {
-                  const record = exam.rankings && exam.rankings.find(r => r.id === student.id);
+                  const record = exam.rankings && exam.rankings.find((r) => r.id === student.id);
                   if (!record) return null;
                   return (
                     <div key={idx} className="exam-history-item">
@@ -127,26 +136,49 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
                         <span className="exam-history-rank">班级第{record.classRank}名</span>
                       </div>
                       <div className="exam-history-scores">
-                        <span><em>语</em>{record.scores.chinese}</span>
-                        <span><em>数</em>{record.scores.math}</span>
-                        <span><em>英</em>{record.scores.english}</span>
-                        <span><em>物</em>{record.scores.physics}</span>
-                        <span><em>化</em>{record.scores.chemistry}</span>
-                        <span><em>生</em>{record.scores.biology}</span>
-                        <span className="total-score"><em>总</em>{record.total}</span>
+                        <span>
+                          <em>语</em>
+                          {record.scores.chinese}
+                        </span>
+                        <span>
+                          <em>数</em>
+                          {record.scores.math}
+                        </span>
+                        <span>
+                          <em>英</em>
+                          {record.scores.english}
+                        </span>
+                        <span>
+                          <em>物</em>
+                          {record.scores.physics}
+                        </span>
+                        <span>
+                          <em>化</em>
+                          {record.scores.chemistry}
+                        </span>
+                        <span>
+                          <em>生</em>
+                          {record.scores.biology}
+                        </span>
+                        <span className="total-score">
+                          <em>总</em>
+                          {record.total}
+                        </span>
                       </div>
                     </div>
                   );
                 })}
               </div>
             ) : (
-              <div style={{
-                fontSize: '12px',
-                color: 'var(--text-faint)',
-                fontStyle: 'italic',
-                textAlign: 'center',
-                padding: '16px 0'
-              }}>
+              <div
+                style={{
+                  fontSize: '12px',
+                  color: 'var(--text-faint)',
+                  fontStyle: 'italic',
+                  textAlign: 'center',
+                  padding: '16px 0',
+                }}
+              >
                 尚无考试成绩
               </div>
             )}
@@ -159,19 +191,23 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
               <div className="detail-section-content">
                 <div style={{ display: 'flex', alignItems: 'center', gap: '10px' }}>
                   <span style={{ color: 'var(--accent-gold)', fontWeight: 500 }}>{info.trustLevel.label}</span>
-                  <div style={{
-                    flex: 1,
-                    height: '6px',
-                    background: 'var(--bg-paper-dark)',
-                    borderRadius: '3px',
-                    overflow: 'hidden'
-                  }}>
-                    <div style={{
-                      height: '100%',
-                      width: `${trust}%`,
-                      background: 'var(--accent-gold)',
-                      borderRadius: '3px'
-                    }}></div>
+                  <div
+                    style={{
+                      flex: 1,
+                      height: '6px',
+                      background: 'var(--bg-paper-dark)',
+                      borderRadius: '3px',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    <div
+                      style={{
+                        height: '100%',
+                        width: `${trust}%`,
+                        background: 'var(--accent-gold)',
+                        borderRadius: '3px',
+                      }}
+                    ></div>
                   </div>
                 </div>
                 <div style={{ fontSize: '12px', color: 'var(--text-muted)', marginTop: '6px' }}>
@@ -190,9 +226,7 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
           ) : unlockLevel >= 2 ? (
             <div className="detail-section">
               <div className="detail-section-title">性格观察</div>
-              <div className="detail-section-content">
-                {renderUnknown('了解还不够深入...')}
-              </div>
+              <div className="detail-section-content">{renderUnknown('了解还不够深入...')}</div>
             </div>
           ) : null}
 
@@ -205,9 +239,7 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
           ) : unlockLevel >= 3 ? (
             <div className="detail-section">
               <div className="detail-section-title">家庭背景</div>
-              <div className="detail-section-content">
-                {renderUnknown('尚未了解其家庭情况...')}
-              </div>
+              <div className="detail-section-content">{renderUnknown('尚未了解其家庭情况...')}</div>
             </div>
           ) : null}
 
@@ -219,10 +251,16 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
               </div>
               <div className="detail-section-content">
                 {info.hiddenTrauma && (
-                  <p><strong>心结：</strong>{info.hiddenTrauma}</p>
+                  <p>
+                    <strong>心结：</strong>
+                    {info.hiddenTrauma}
+                  </p>
                 )}
                 {info.hiddenSecret && (
-                  <p style={{ marginTop: '8px' }}><strong>秘密：</strong>{info.hiddenSecret}</p>
+                  <p style={{ marginTop: '8px' }}>
+                    <strong>秘密：</strong>
+                    {info.hiddenSecret}
+                  </p>
                 )}
               </div>
             </div>
@@ -231,22 +269,22 @@ function StudentModal({ student, insightLevel, trust, interactions, examHistory,
               <div className="detail-section-title" style={{ color: 'var(--accent-red)' }}>
                 内心深处
               </div>
-              <div className="detail-section-content">
-                {renderUnknown('对方还没有完全敞开心扉...')}
-              </div>
+              <div className="detail-section-content">{renderUnknown('对方还没有完全敞开心扉...')}</div>
             </div>
           ) : null}
 
           {/* 互动记录提示 */}
-          <div style={{
-            marginTop: '16px',
-            paddingTop: '12px',
-            borderTop: '1px dashed var(--border-light)',
-            fontSize: '11px',
-            color: 'var(--text-faint)',
-            textAlign: 'center',
-            fontFamily: "'Noto Sans SC', sans-serif"
-          }}>
+          <div
+            style={{
+              marginTop: '16px',
+              paddingTop: '12px',
+              borderTop: '1px dashed var(--border-light)',
+              fontSize: '11px',
+              color: 'var(--text-faint)',
+              textAlign: 'center',
+              fontFamily: "'Noto Sans SC', sans-serif",
+            }}
+          >
             已互动 {interactions} 次 · 继续谈心和观察可以了解更多
           </div>
         </div>
@@ -282,7 +320,7 @@ function SaveModal({ mode, onClose, onSave, onLoad }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content" onClick={e => e.stopPropagation()}>
+      <div className="modal-content" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">{mode === 'save' ? '保存游戏' : '读取存档'}</span>
           <button className="modal-close" onClick={onClose}>
@@ -334,11 +372,7 @@ function EventModal({ event, onChoice }) {
           <div className="event-description">{event.description}</div>
           <div className="event-choices">
             {event.choices.map((choice, index) => (
-              <button
-                key={index}
-                className="event-choice-btn"
-                onClick={() => onChoice(index)}
-              >
+              <button key={index} className="event-choice-btn" onClick={() => onChoice(index)}>
                 {choice.text}
               </button>
             ))}
@@ -363,7 +397,7 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
         { key: 'english', label: '英语', full: 150 },
         { key: 'politics', label: '政治', full: 100 },
         { key: 'history', label: '历史', full: 100 },
-        { key: 'geography', label: '地理', full: 100 }
+        { key: 'geography', label: '地理', full: 100 },
       ]
     : [
         { key: 'chinese', label: '语文', full: 150 },
@@ -371,7 +405,7 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
         { key: 'english', label: '英语', full: 150 },
         { key: 'physics', label: '物理', full: 100 },
         { key: 'chemistry', label: '化学', full: 100 },
-        { key: 'biology', label: '生物', full: 100 }
+        { key: 'biology', label: '生物', full: 100 },
       ];
 
   const renderRankChange = (change) => {
@@ -386,16 +420,21 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
       <div className="modal-content exam-result-content">
         <div className="modal-header">
           <span className="modal-title">考试成绩</span>
-          <button className="modal-close" onClick={(e) => {
-            e.stopPropagation();
-            onClose();
-          }}>
+          <button
+            className="modal-close"
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+          >
             {Icons.close}
           </button>
         </div>
         <div className="modal-body">
           <div className="exam-result-title">{examName}</div>
-          <div className="exam-result-subtitle">高三（7）班 · {classCategory === 'wen' ? '政史地组合' : '物化生组合'}</div>
+          <div className="exam-result-subtitle">
+            高三（7）班 · {classCategory === 'wen' ? '政史地组合' : '物化生组合'}
+          </div>
 
           {/* 班级统计概览 */}
           <div className="exam-stats">
@@ -420,8 +459,10 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
                 <tr>
                   <th className="col-rank">排名</th>
                   <th className="col-name">姓名</th>
-                  {subjectLabels.map(s => (
-                    <th key={s.key} className="col-subject">{s.label}</th>
+                  {subjectLabels.map((s) => (
+                    <th key={s.key} className="col-subject">
+                      {s.label}
+                    </th>
                   ))}
                   <th className="col-total">总分</th>
                   <th className="col-grade-rank">年级排名</th>
@@ -432,21 +473,17 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
                 {results.rankings.map((student, index) => (
                   <tr key={student.id} className={index < 3 ? 'top-student' : ''}>
                     <td className="col-rank">
-                      <span className={`exam-rank ${index < 3 ? 'top' + (index + 1) : ''}`}>
-                        {index + 1}
-                      </span>
+                      <span className={`exam-rank ${index < 3 ? 'top' + (index + 1) : ''}`}>{index + 1}</span>
                     </td>
                     <td className="col-name">{student.name}</td>
-                    {subjectLabels.map(s => (
+                    {subjectLabels.map((s) => (
                       <td key={s.key} className="col-subject">
                         {student.scores[s.key]}
                       </td>
                     ))}
                     <td className="col-total">{student.total}</td>
                     <td className="col-grade-rank">{student.gradeRank}</td>
-                    {!results.isFirstExam && (
-                      <td className="col-change">{renderRankChange(student.rankChange)}</td>
-                    )}
+                    {!results.isFirstExam && <td className="col-change">{renderRankChange(student.rankChange)}</td>}
                   </tr>
                 ))}
               </tbody>
@@ -459,7 +496,7 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
               <div className="exam-movers-section">
                 <div className="exam-movers-title">进步最大</div>
                 <div className="exam-movers-list">
-                  {results.topMovers.map(s => (
+                  {results.topMovers.map((s) => (
                     <span key={s.id} className="mover-item up">
                       {s.name} ↑{s.rankChange}
                     </span>
@@ -469,7 +506,7 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
               <div className="exam-movers-section">
                 <div className="exam-movers-title">退步最大</div>
                 <div className="exam-movers-list">
-                  {results.topFallers.map(s => (
+                  {results.topFallers.map((s) => (
                     <span key={s.id} className="mover-item down">
                       {s.name} ↓{Math.abs(s.rankChange)}
                     </span>
@@ -484,7 +521,7 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
             <div className="exam-subject-stats">
               <div className="exam-section-title">各科统计</div>
               <div className="subject-stats-grid">
-                {subjectLabels.map(s => {
+                {subjectLabels.map((s) => {
                   const stat = results.subjectStats[s.key] || {};
                   return (
                     <div key={s.key} className="subject-stat-card">
@@ -508,10 +545,21 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
             </div>
           )}
           <div style={{ textAlign: 'center', marginTop: '20px' }}>
-            <button onClick={(e) => {
-              e.stopPropagation();
-              onClose();
-            }} style={{ padding: '10px 30px', fontSize: '16px', background: 'var(--accent)', color: 'white', border: 'none', borderRadius: '6px', cursor: 'pointer' }}>
+            <button
+              onClick={(e) => {
+                e.stopPropagation();
+                onClose();
+              }}
+              style={{
+                padding: '10px 30px',
+                fontSize: '16px',
+                background: 'var(--accent)',
+                color: 'white',
+                border: 'none',
+                borderRadius: '6px',
+                cursor: 'pointer',
+              }}
+            >
               确认
             </button>
           </div>
@@ -532,16 +580,19 @@ function OpeningScreen({ onStart }) {
       <div className="opening-title">班主任模拟器</div>
       <div className="opening-subtitle">高三·那一年</div>
       <div className="opening-divider"></div>
-      <div style={{
-        width: '380px',
-        background: 'var(--bg-paper)',
-        borderRadius: '10px',
-        padding: '24px 28px',
-        marginTop: '8px',
-        border: '1px solid var(--border-color)'
-      }}>
+      <div
+        style={{
+          width: '380px',
+          background: 'var(--bg-paper)',
+          borderRadius: '10px',
+          padding: '24px 28px',
+          marginTop: '8px',
+          border: '1px solid var(--border-color)',
+        }}
+      >
         <div style={{ fontSize: '14px', color: 'var(--text-secondary)', lineHeight: 1.9, textAlign: 'center' }}>
-          你将扮演明川一中高三（7）班的新任班主任<br/>
+          你将扮演明川一中高三（7）班的新任班主任
+          <br />
           姓名与任教学科，将在进入游戏后由你决定
         </div>
       </div>
@@ -574,7 +625,7 @@ function SummaryModal({ summary, onRestart, onClose }) {
 
   return (
     <div className="modal-overlay" onClick={onClose}>
-      <div className="modal-content summary-modal" onClick={e => e.stopPropagation()}>
+      <div className="modal-content summary-modal" onClick={(e) => e.stopPropagation()}>
         <div className="modal-header">
           <span className="modal-title">本轮总结</span>
           <button className="modal-close" onClick={onClose}>
@@ -620,21 +671,30 @@ function SummaryModal({ summary, onRestart, onClose }) {
             <div className="summary-ability-row">
               <span className="summary-ability-label">教学能力</span>
               <div className="summary-ability-bar">
-                <div className="summary-ability-fill" style={{ width: `${stats.abilityGrowth.teaching * 10}%`, background: '#5b8c5a' }}></div>
+                <div
+                  className="summary-ability-fill"
+                  style={{ width: `${stats.abilityGrowth.teaching * 10}%`, background: '#5b8c5a' }}
+                ></div>
               </div>
               <span className="summary-ability-value">{stats.abilityGrowth.teaching}</span>
             </div>
             <div className="summary-ability-row">
               <span className="summary-ability-label">心理洞察</span>
               <div className="summary-ability-bar">
-                <div className="summary-ability-fill" style={{ width: `${stats.abilityGrowth.insight * 10}%`, background: '#c9953c' }}></div>
+                <div
+                  className="summary-ability-fill"
+                  style={{ width: `${stats.abilityGrowth.insight * 10}%`, background: '#c9953c' }}
+                ></div>
               </div>
               <span className="summary-ability-value">{stats.abilityGrowth.insight}</span>
             </div>
             <div className="summary-ability-row">
               <span className="summary-ability-label">管理能力</span>
               <div className="summary-ability-bar">
-                <div className="summary-ability-fill" style={{ width: `${stats.abilityGrowth.management * 10}%`, background: '#a0522d' }}></div>
+                <div
+                  className="summary-ability-fill"
+                  style={{ width: `${stats.abilityGrowth.management * 10}%`, background: '#a0522d' }}
+                ></div>
               </div>
               <span className="summary-ability-value">{stats.abilityGrowth.management}</span>
             </div>
@@ -648,11 +708,17 @@ function SummaryModal({ summary, onRestart, onClose }) {
                 <div className="summary-trust-row" key={i}>
                   <span className="summary-trust-label">{label}</span>
                   <div className="summary-trust-bar-track">
-                    <div className="summary-trust-bar-fill" style={{
-                      width: `${stats.trustDistribution.high + stats.trustDistribution.mid + stats.trustDistribution.low > 0
-                        ? (trustValues[i] / 12) * 100 : 0}%`,
-                      background: trustColors[i]
-                    }}></div>
+                    <div
+                      className="summary-trust-bar-fill"
+                      style={{
+                        width: `${
+                          stats.trustDistribution.high + stats.trustDistribution.mid + stats.trustDistribution.low > 0
+                            ? (trustValues[i] / 12) * 100
+                            : 0
+                        }%`,
+                        background: trustColors[i],
+                      }}
+                    ></div>
                   </div>
                   <span className="summary-trust-count">{trustValues[i]}人</span>
                 </div>
@@ -668,7 +734,9 @@ function SummaryModal({ summary, onRestart, onClose }) {
                 {stats.topInteracted.map((s, i) => (
                   <div className="summary-student-chip" key={i}>
                     <span className="summary-student-name">{s.name}</span>
-                    <span className="summary-student-detail">互动 {s.count} 次 · 好感 {s.trust}</span>
+                    <span className="summary-student-detail">
+                      互动 {s.count} 次 · 好感 {s.trust}
+                    </span>
                   </div>
                 ))}
               </div>
@@ -692,8 +760,8 @@ function SummaryModal({ summary, onRestart, onClose }) {
 
 // 班会主题选择弹窗
 function ClassMeetingModal({ themes, onSelect }) {
-  const regularThemes = themes.filter(t => !t.isSpeech);
-  const speechThemes = themes.filter(t => t.isSpeech);
+  const regularThemes = themes.filter((t) => !t.isSpeech);
+  const speechThemes = themes.filter((t) => t.isSpeech);
 
   return (
     <div className="modal-overlay event-modal">
@@ -708,11 +776,7 @@ function ClassMeetingModal({ themes, onSelect }) {
           </div>
           <div className="event-choices">
             {regularThemes.map((theme) => (
-              <button
-                key={theme.key}
-                className="event-choice-btn"
-                onClick={() => onSelect(theme.key)}
-              >
+              <button key={theme.key} className="event-choice-btn" onClick={() => onSelect(theme.key)}>
                 {theme.name}
               </button>
             ))}
@@ -727,7 +791,10 @@ function ClassMeetingModal({ themes, onSelect }) {
                   <button
                     key={theme.key}
                     className="event-choice-btn"
-                    style={{ background: 'linear-gradient(135deg, rgba(255,165,0,0.2), rgba(255,100,50,0.15))', borderColor: 'rgba(255,165,0,0.4)' }}
+                    style={{
+                      background: 'linear-gradient(135deg, rgba(255,165,0,0.2), rgba(255,100,50,0.15))',
+                      borderColor: 'rgba(255,165,0,0.4)',
+                    }}
                     onClick={() => onSelect(theme.key)}
                   >
                     {theme.name}
@@ -742,4 +809,4 @@ function ClassMeetingModal({ themes, onSelect }) {
   );
 }
 
-export { StudentModal, SaveModal, EventModal, ClassMeetingModal, ExamResultModal, OpeningScreen, Toast, SummaryModal }
+export { StudentModal, SaveModal, EventModal, ClassMeetingModal, ExamResultModal, OpeningScreen, Toast, SummaryModal };

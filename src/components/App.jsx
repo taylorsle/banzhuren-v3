@@ -1,18 +1,25 @@
 // 主应用组件（周制行动点版）
-import React, { useState, useCallback, useRef } from 'react'
-import GameState from '../game/gameState.js'
-import GameData from '../data/gameData.js'
-import UnlockSystem from '../game/unlockSystem.js'
-import Icons from './icons.jsx'
-import LeftSidebar from './LeftSidebar.jsx'
-import RightSidebar from './RightSidebar.jsx'
-import StoryArea from './StoryArea.jsx'
+import React, { useState, useCallback, useRef } from 'react';
+import GameState from '../game/gameState.js';
+import GameData from '../data/gameData.js';
+import UnlockSystem from '../game/unlockSystem.js';
+import Icons from './icons.jsx';
+import LeftSidebar from './LeftSidebar.jsx';
+import RightSidebar from './RightSidebar.jsx';
+import StoryArea from './StoryArea.jsx';
 import {
-  StudentModal, SaveModal, EventModal, ClassMeetingModal,
-  ExamResultModal, OpeningScreen, Toast, SummaryModal
-} from './Modals.jsx'
-import { TalkStudentSelectModal, TalkDialogModal } from './TalkModal.jsx'
-import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.jsx'
+  StudentModal,
+  SaveModal,
+  EventModal,
+  ClassMeetingModal,
+  ExamResultModal,
+  OpeningScreen,
+  Toast,
+  SummaryModal,
+} from './Modals.jsx';
+import { TalkStudentSelectModal, TalkDialogModal } from './TalkModal.jsx';
+import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.jsx';
+import DevPanel from './DevPanel.jsx';
 
 function App() {
   const [gameState, setGameState] = useState(GameState.getInitialState());
@@ -24,17 +31,39 @@ function App() {
   const [examResults, setExamResults] = useState(null);
   const [toastMessage, setToastMessage] = useState('');
   const [showSummary, setShowSummary] = useState(false);
+  const [devPanelOpen, setDevPanelOpen] = useState(false);
   const storyAreaRef = useRef(null);
   const [displayedStoryIds, setDisplayedStoryIds] = useState([]);
+
+  // 开发者面板快捷键：Ctrl+Shift+D
+  React.useEffect(() => {
+    const handler = (e) => {
+      if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
+        e.preventDefault();
+        setDevPanelOpen((v) => !v);
+      }
+    };
+    window.addEventListener('keydown', handler);
+    return () => window.removeEventListener('keydown', handler);
+  }, []);
 
   // 显示提示
   const showToast = useCallback((msg) => {
     setToastMessage(msg);
   }, []);
 
+  // 推进开场剧情
+  const advanceOpeningScene = useCallback(() => {
+    setGameState((prev) => {
+      if (prev.phase !== 'opening') return prev;
+      const next = GameState.advanceOpening(prev);
+      return next;
+    });
+  }, []);
+
   // 开始游戏
   const handleStartGame = useCallback((playerName, subjectId) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = { ...prev };
       next = GameState.setPlayerName(next, playerName);
       next = GameState.setPlayerSubject(next, subjectId);
@@ -51,18 +80,9 @@ function App() {
     }, 300);
   }, []);
 
-  // 推进开场剧情
-  const advanceOpeningScene = useCallback(() => {
-    setGameState(prev => {
-      if (prev.phase !== 'opening') return prev;
-      const next = GameState.advanceOpening(prev);
-      return next;
-    });
-  }, []);
-
   // 处理开场选择
   const handleOpeningChoice = useCallback((choiceIndex) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = GameState.handleOpeningChoice(prev, choiceIndex);
       if (next.phase === 'opening' && next.openingIndex < GameData.openingScene.length) {
         next = GameState.advanceOpening(next);
@@ -73,7 +93,7 @@ function App() {
 
   // 处理姓名输入提交
   const handleNameSubmit = useCallback((name) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = GameState.setPlayerName(prev, name);
       next.openingIndex++;
       next.currentChoices = null;
@@ -86,7 +106,7 @@ function App() {
 
   // 处理学科选择
   const handleSubjectSelect = useCallback((subjectId) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = GameState.setPlayerSubject(prev, subjectId);
       next.openingIndex++;
       next.currentChoices = null;
@@ -101,7 +121,7 @@ function App() {
   const handleTypingComplete = useCallback(() => {
     const lastItem = gameState.storyLog[gameState.storyLog.length - 1];
     if (lastItem && lastItem.id) {
-      setDisplayedStoryIds(prev => prev.includes(lastItem.id) ? prev : [...prev, lastItem.id]);
+      setDisplayedStoryIds((prev) => (prev.includes(lastItem.id) ? prev : [...prev, lastItem.id]));
     }
   }, [gameState.storyLog]);
 
@@ -111,7 +131,7 @@ function App() {
       advanceOpeningScene();
     } else if (gameState.phase === 'week_narrating' && !gameState.weekChoices) {
       // 周叙事模式：点击推进下一条叙事
-      setGameState(prev => {
+      setGameState((prev) => {
         const next = GameState.advanceWeekNarration(prev);
         // 叙事队列播完后可能转入考试
         if (next.phase === 'exam') {
@@ -125,78 +145,81 @@ function App() {
 
   // 处理周叙事中的内联选项
   const handleWeekChoice = useCallback((choiceIndex) => {
-    setGameState(prev => GameState.handleWeekChoice(prev, choiceIndex));
+    setGameState((prev) => GameState.handleWeekChoice(prev, choiceIndex));
   }, []);
 
   // ========== 周制行动点版 - 主操作入口 ==========
   // 执行每周操作
-  const handleAction = useCallback((actionId) => {
-    if (gameState.phase !== 'playing') return;
+  const handleAction = useCallback(
+    (actionId) => {
+      if (gameState.phase !== 'playing') return;
 
-    const action = GameData.actions.find(a => a.id === actionId);
-    if (!action) return;
+      const action = GameData.actions.find((a) => a.id === actionId);
+      if (!action) return;
 
-    // AP 检查
-    const ap = gameState.actionPoints || 0;
-    const cost = action.cost?.ap || 0;
-    if (cost > 0 && ap < cost) {
-      showToast('AP 不足！');
-      return;
-    }
-    // 班会限 1 次
-    if (action.id === 'class_meeting' && gameState.classMeetingThisWeek) {
-      showToast('本周已开过班会');
-      return;
-    }
+      // AP 检查
+      const ap = gameState.actionPoints || 0;
+      const cost = action.cost?.ap || 0;
+      if (cost > 0 && ap < cost) {
+        showToast('AP 不足！');
+        return;
+      }
+      // 班会限 1 次
+      if (action.id === 'class_meeting' && gameState.classMeetingThisWeek) {
+        showToast('本周已开过班会');
+        return;
+      }
 
-    // 谈心/联系家长/观察：扣 AP + 走原有特殊流程
-    if (actionId === 'talk_student') {
-      setGameState(prev => {
-        const withAp = GameState.performWeeklyAction(prev, actionId);
-        return GameState.startTalk(withAp);
-      });
-      return;
-    }
-    if (actionId === 'call_parent') {
-      setGameState(prev => {
-        const withAp = GameState.performWeeklyAction(prev, actionId);
-        return GameState.startCallParent(withAp);
-      });
-      return;
-    }
-    if (actionId === 'observe') {
-      setGameState(prev => {
-        const withAp = GameState.performWeeklyAction(prev, actionId);
-        return GameState.observeClass(withAp);
-      });
-      return;
-    }
-    if (actionId === 'class_meeting') {
-      setGameState(prev => GameState.startClassMeeting(GameState.performWeeklyAction(prev, actionId)));
-      return;
-    }
+      // 谈心/联系家长/观察：扣 AP + 走原有特殊流程
+      if (actionId === 'talk_student') {
+        setGameState((prev) => {
+          const withAp = GameState.performWeeklyAction(prev, actionId);
+          return GameState.startTalk(withAp);
+        });
+        return;
+      }
+      if (actionId === 'call_parent') {
+        setGameState((prev) => {
+          const withAp = GameState.performWeeklyAction(prev, actionId);
+          return GameState.startCallParent(withAp);
+        });
+        return;
+      }
+      if (actionId === 'observe') {
+        setGameState((prev) => {
+          const withAp = GameState.performWeeklyAction(prev, actionId);
+          return GameState.observeClass(withAp);
+        });
+        return;
+      }
+      if (actionId === 'class_meeting') {
+        setGameState((prev) => GameState.startClassMeeting(GameState.performWeeklyAction(prev, actionId)));
+        return;
+      }
 
-    // 其他操作（批改作业）：直接扣 AP + 应用效果
-    setGameState(prev => GameState.performWeeklyAction(prev, actionId));
-  }, [gameState.phase, gameState.actionPoints, gameState.classMeetingThisWeek, showToast]);
+      // 其他操作（批改作业）：直接扣 AP + 应用效果
+      setGameState((prev) => GameState.performWeeklyAction(prev, actionId));
+    },
+    [gameState.phase, gameState.actionPoints, gameState.classMeetingThisWeek, showToast]
+  );
 
   // ========== 推进到下周（从中央区域触发） ==========
   const handleAdvanceWeek = useCallback(() => {
     if (gameState.phase !== 'playing') return;
-    setGameState(prev => GameState.advanceWeek(prev));
+    setGameState((prev) => GameState.advanceWeek(prev));
   }, [gameState.phase]);
 
   // ========== 谈心流程 ==========
   const handleTalkStudentSelect = useCallback((studentId) => {
-    setGameState(prev => GameState.selectTalkStudent(prev, studentId));
+    setGameState((prev) => GameState.selectTalkStudent(prev, studentId));
   }, []);
 
   const handleTalkContinue = useCallback(() => {
-    setGameState(prev => GameState.advanceTalk(prev));
+    setGameState((prev) => GameState.advanceTalk(prev));
   }, []);
 
   const handleTalkTopicSelect = useCallback((topicId) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       // 深度话题检测：topicId 形如 'deep_<secretKey>'
       if (topicId && topicId.startsWith('deep_')) {
         const secretKey = topicId.substring(5);
@@ -207,7 +230,7 @@ function App() {
   }, []);
 
   const handlePathOptionSelect = useCallback((optionIndex) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = GameState.selectPathOption(prev, optionIndex);
       next = GameState.advanceTalk(next);
       return next;
@@ -216,14 +239,14 @@ function App() {
 
   // 深度对话：选择选项后推进
   const handleDeepTalkOptionSelect = useCallback((optionIndex) => {
-    setGameState(prev => GameState.advanceDeepTalk(prev, optionIndex));
+    setGameState((prev) => GameState.advanceDeepTalk(prev, optionIndex));
   }, []);
 
   const handleTalkEnd = useCallback(() => {
-    setGameState(prev => {
+    setGameState((prev) => {
       // 深度对话结束（deep_closing 阶段）
       if (prev.talkState && prev.talkState.step === 'deep_closing') {
-        let next = GameState.endDeepTalk(prev);
+        const next = GameState.endDeepTalk(prev);
         if (next.phase === 'exam') {
           const results = GameState.calculateExamResults(next);
           setExamResults(results);
@@ -231,7 +254,7 @@ function App() {
         return next;
       }
       // 普通谈心结束
-      let next = GameState.endTalk(prev);
+      const next = GameState.endTalk(prev);
       if (next.phase === 'exam') {
         const results = GameState.calculateExamResults(next);
         setExamResults(results);
@@ -242,21 +265,21 @@ function App() {
 
   const handleTalkCancel = useCallback(() => {
     // 取消谈心不退还 AP（已经消耗）
-    setGameState(prev => GameState.cancelTalk(prev));
+    setGameState((prev) => GameState.cancelTalk(prev));
   }, []);
 
   // ========== 联系家长流程 ==========
   const handleCallParentStudentSelect = useCallback((studentId) => {
-    setGameState(prev => GameState.selectCallParentStudent(prev, studentId));
+    setGameState((prev) => GameState.selectCallParentStudent(prev, studentId));
   }, []);
 
   const handleCallParentContinue = useCallback(() => {
-    setGameState(prev => GameState.advanceCallParent(prev));
+    setGameState((prev) => GameState.advanceCallParent(prev));
   }, []);
 
   const handleCallParentEnd = useCallback(() => {
-    setGameState(prev => {
-      let next = GameState.endCallParent(prev);
+    setGameState((prev) => {
+      const next = GameState.endCallParent(prev);
       if (next.phase === 'exam') {
         const results = GameState.calculateExamResults(next);
         setExamResults(results);
@@ -266,12 +289,12 @@ function App() {
   }, []);
 
   const handleCallParentCancel = useCallback(() => {
-    setGameState(prev => GameState.cancelCallParent(prev));
+    setGameState((prev) => GameState.cancelCallParent(prev));
   }, []);
 
   // 处理事件选择
   const handleEventChoice = useCallback((choiceIndex) => {
-    setGameState(prev => {
+    setGameState((prev) => {
       const next = GameState.handleEventChoice(prev, choiceIndex);
       // 周叙事延后：事件结束后可能转入考试
       if (next.phase === 'exam') {
@@ -284,12 +307,12 @@ function App() {
 
   // 处理班会主题选择
   const handleClassMeetingTheme = useCallback((themeKey) => {
-    setGameState(prev => GameState.handleClassMeetingTheme(prev, themeKey));
+    setGameState((prev) => GameState.handleClassMeetingTheme(prev, themeKey));
   }, []);
 
   // 关闭考试结果
   const handleCloseExam = useCallback(() => {
-    setGameState(prev => {
+    setGameState((prev) => {
       let next = { ...prev, phase: 'playing' };
       if (examResults) {
         next = GameState.saveExamResult(next, examResults);
@@ -317,32 +340,38 @@ function App() {
   }, []);
 
   // 存档
-  const handleSave = useCallback((slot) => {
-    const allDisplayed = [
-      ...displayedStoryIds,
-      ...gameState.storyLog.filter(item => item.id).map(item => item.id)
-    ];
-    const uniqueDisplayed = [...new Set(allDisplayed)];
-    GameState.saveGame({ ...gameState, displayedStoryIds: uniqueDisplayed }, slot);
-    showToast(`已保存到存档位 ${slot + 1}`);
-    setShowSaveModal(false);
-  }, [gameState, displayedStoryIds, showToast]);
+  const handleSave = useCallback(
+    (slot) => {
+      const allDisplayed = [
+        ...displayedStoryIds,
+        ...gameState.storyLog.filter((item) => item.id).map((item) => item.id),
+      ];
+      const uniqueDisplayed = [...new Set(allDisplayed)];
+      GameState.saveGame({ ...gameState, displayedStoryIds: uniqueDisplayed }, slot);
+      showToast(`已保存到存档位 ${slot + 1}`);
+      setShowSaveModal(false);
+    },
+    [gameState, displayedStoryIds, showToast]
+  );
 
   // 读档
-  const handleLoad = useCallback((slot) => {
-    const loaded = GameState.loadGame(slot);
-    if (loaded) {
-      let ids = loaded.displayedStoryIds || [];
-      if (ids.length === 0 && loaded.storyLog && loaded.storyLog.length > 0) {
-        ids = loaded.storyLog.filter(item => item.id).map(item => item.id);
+  const handleLoad = useCallback(
+    (slot) => {
+      const loaded = GameState.loadGame(slot);
+      if (loaded) {
+        let ids = loaded.displayedStoryIds || [];
+        if (ids.length === 0 && loaded.storyLog && loaded.storyLog.length > 0) {
+          ids = loaded.storyLog.filter((item) => item.id).map((item) => item.id);
+        }
+        setDisplayedStoryIds(ids);
+        setGameState(loaded);
+        setShowOpening(false);
+        showToast(`已读取存档 ${slot + 1}`);
+        setShowSaveModal(false);
       }
-      setDisplayedStoryIds(ids);
-      setGameState(loaded);
-      setShowOpening(false);
-      showToast(`已读取存档 ${slot + 1}`);
-      setShowSaveModal(false);
-    }
-  }, [showToast]);
+    },
+    [showToast]
+  );
 
   // 打开存档/读档
   const openSaveModal = useCallback((mode) => {
@@ -362,36 +391,49 @@ function App() {
     setShowOpening(true);
   }, []);
 
-  const selectedStudent = gameState.students.find(s => s.id === selectedStudentId);
+  const selectedStudent = gameState.students.find((s) => s.id === selectedStudentId);
 
   return (
     <div className="app-container">
       {/* 开场画面 */}
-      {showOpening && (
-        <OpeningScreen onStart={handleStartGame} />
-      )}
+      {showOpening && <OpeningScreen onStart={handleStartGame} />}
 
       {/* 结局画面 */}
       {gameState.phase === 'ending' && gameState.ending && (
         <div className="ending-screen">
           <div className="ending-title">—— 结局 ——</div>
-          {(gameState.ending.prelude || []).map((seg, i) => (
-            seg.type === 'scene'
-              ? <div key={`p${i}`} className="ending-scene">{seg.text}</div>
-              : <p key={`p${i}`} className="ending-seg">{seg.text}</p>
-          ))}
+          {(gameState.ending.prelude || []).map((seg, i) =>
+            seg.type === 'scene' ? (
+              <div key={`p${i}`} className="ending-scene">
+                {seg.text}
+              </div>
+            ) : (
+              <p key={`p${i}`} className="ending-seg">
+                {seg.text}
+              </p>
+            )
+          )}
           <div className="ending-name">{gameState.ending.name}</div>
           <div className="ending-description">{gameState.ending.description}</div>
-          {(gameState.ending.epilogue || []).map((seg, i) => (
-            seg.type === 'scene'
-              ? <div key={`e${i}`} className="ending-scene">{seg.text}</div>
-              : <p key={`e${i}`} className="ending-seg">{seg.text}</p>
-          ))}
-          <button className="opening-btn" onClick={() => {
-            setDisplayedStoryIds([]);
-            setGameState(GameState.getInitialState());
-            setShowOpening(true);
-          }}>
+          {(gameState.ending.epilogue || []).map((seg, i) =>
+            seg.type === 'scene' ? (
+              <div key={`e${i}`} className="ending-scene">
+                {seg.text}
+              </div>
+            ) : (
+              <p key={`e${i}`} className="ending-seg">
+                {seg.text}
+              </p>
+            )
+          )}
+          <button
+            className="opening-btn"
+            onClick={() => {
+              setDisplayedStoryIds([]);
+              setGameState(GameState.getInitialState());
+              setShowOpening(true);
+            }}
+          >
             重新开始
           </button>
         </div>
@@ -401,7 +443,7 @@ function App() {
       <header className="top-bar">
         <div className="top-bar-left">
           <span className="game-title">班主任模拟器</span>
-          <span className="game-subtitle">高三·那一年（周制版）</span>
+          <span className="game-subtitle">高三 · 那一年</span>
         </div>
         <div className="top-bar-right">
           <button className="top-btn" onClick={() => openSaveModal('save')}>
@@ -422,14 +464,13 @@ function App() {
       {/* 主体内容 */}
       <div className="main-content">
         {/* 左侧边栏 */}
-        <LeftSidebar
-          gameState={gameState}
-          onStudentClick={handleStudentClick}
-          selectedStudentId={selectedStudentId}
-        />
+        <LeftSidebar gameState={gameState} onStudentClick={handleStudentClick} selectedStudentId={selectedStudentId} />
 
         {/* 中间剧情区 */}
-        <div onClick={handleStoryClick} style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+        <div
+          onClick={handleStoryClick}
+          style={{ flex: 1, display: 'flex', flexDirection: 'column', overflow: 'hidden' }}
+        >
           <StoryArea
             storyLog={gameState.storyLog}
             currentChoices={gameState.phase === 'opening' ? gameState.currentChoices : null}
@@ -491,9 +532,11 @@ function App() {
       )}
 
       {/* 谈心 - 对话弹窗 */}
-      {gameState.phase === 'talk' && gameState.talkState && gameState.talkState.step !== 'select' && (
+      {gameState.phase === 'talk' &&
+        gameState.talkState &&
+        gameState.talkState.step !== 'select' &&
         (() => {
-          const s = gameState.students.find(s => s.id === gameState.talkState.studentId);
+          const s = gameState.students.find((s) => s.id === gameState.talkState.studentId);
           const t = gameState.trustMap[gameState.talkState.studentId] || 20;
           const inter = gameState.studentInteractions[gameState.talkState.studentId] || 0;
           const unlockLevel = UnlockSystem.getUnlockLevel(s.id, inter, t, gameState.insight);
@@ -520,41 +563,36 @@ function App() {
               onDeepTalkOptionSelect={handleDeepTalkOptionSelect}
             />
           );
-        })()
-      )}
+        })()}
 
       {/* 事件弹窗 */}
       {gameState.phase === 'event' && gameState.currentEvent && (
-        <EventModal
-          event={gameState.currentEvent}
-          onChoice={handleEventChoice}
-        />
+        <EventModal event={gameState.currentEvent} onChoice={handleEventChoice} />
       )}
 
       {/* 班会主题选择弹窗 */}
       {gameState.phase === 'class_meeting' && (
-        <ClassMeetingModal
-          themes={GameState.classMeetingThemes}
-          onSelect={handleClassMeetingTheme}
-        />
+        <ClassMeetingModal themes={GameState.classMeetingThemes} onSelect={handleClassMeetingTheme} />
       )}
 
       {/* 联系家长 - 学生选择弹窗 */}
-      {gameState.phase === 'call_parent' && gameState.callParentState && gameState.callParentState.step === 'select' && (
-        <CallParentSelectModal
-          students={gameState.students}
-          trustMap={gameState.trustMap}
-          interactionMap={gameState.studentInteractions}
-          insightLevel={gameState.insight}
-          onSelect={handleCallParentStudentSelect}
-          onClose={handleCallParentCancel}
-        />
-      )}
+      {gameState.phase === 'call_parent' &&
+        gameState.callParentState &&
+        gameState.callParentState.step === 'select' && (
+          <CallParentSelectModal
+            students={gameState.students}
+            trustMap={gameState.trustMap}
+            interactionMap={gameState.studentInteractions}
+            insightLevel={gameState.insight}
+            onSelect={handleCallParentStudentSelect}
+            onClose={handleCallParentCancel}
+          />
+        )}
 
       {/* 联系家长 - 通话弹窗 */}
       {gameState.phase === 'call_parent' && gameState.callParentState && gameState.callParentState.step === 'call' && (
         <CallParentDialogModal
-          student={gameState.students.find(s => s.id === gameState.callParentState.studentId)}
+          student={gameState.students.find((s) => s.id === gameState.callParentState.studentId)}
           callState={gameState.callParentState}
           onContinue={handleCallParentContinue}
           onEnd={handleCallParentEnd}
@@ -581,12 +619,14 @@ function App() {
       )}
 
       {/* Toast 通知 */}
-      <Toast
-        message={toastMessage}
-        onClose={() => setToastMessage('')}
-      />
+      <Toast message={toastMessage} onClose={() => setToastMessage('')} />
+
+      {/* 开发者面板（Ctrl+Shift+D） */}
+      {devPanelOpen && (
+        <DevPanel gameState={gameState} setGameState={setGameState} onClose={() => setDevPanelOpen(false)} />
+      )}
     </div>
   );
 }
 
-export default App
+export default App;
