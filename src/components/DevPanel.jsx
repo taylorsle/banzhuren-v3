@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import GameData from '../data/gameData.js';
+import GameState from '../game/gameState.js';
 
 /**
  * 开发者调试面板
