@@ -248,6 +248,7 @@ export const chainTriggerEvents = {
             trust: { 4: 2 },
             classGrades: 1,
             setChain: { type: 'zhou_zixuan_indie_game', firstChoice: 'opt1', checkWeek: 24 },
+            discoverSecret: { studentId: 4, key: 'indie_game' },
           },
         },
         {
@@ -258,6 +259,7 @@ export const chainTriggerEvents = {
             trust: { 4: 3 },
             insightExp: 2,
             setChain: { type: 'zhou_zixuan_indie_game', firstChoice: 'opt2', checkWeek: 24 },
+            discoverSecret: { studentId: 4, key: 'indie_game' },
           },
         },
         {
@@ -269,6 +271,7 @@ export const chainTriggerEvents = {
             classGrades: -1,
             cohesion: 1,
             setChain: { type: 'zhou_zixuan_indie_game', firstChoice: 'opt3', checkWeek: 24 },
+            discoverSecret: { studentId: 4, key: 'indie_game' },
           },
         },
       ],
@@ -308,13 +311,18 @@ export const chainTriggerEvents = {
             trust: { 6: 3 },
             insightExp: 1,
             setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt1', checkWeek: 15 },
+            discoverSecret: { studentId: 6, key: 'burnout' },
           },
         },
         {
           text: '「你最近几点睡？」，直接问他的作息',
           result:
             '你没有绕弯子，直接问：「你最近几点睡？」他的目光闪了一下，手指停住了。「十一点……十一点多吧。」他说。你没出声，只是看着他。沉默了大概五秒，他的肩膀塌了一点。「……两点。」声音小得几乎听不见。「有时候两点半。」你把水杯推过去，让他喝口水。他接了，手有点抖。你没发火，也没讲道理，只是说了一句：「明天来办公室，我帮你看看时间怎么安排。」',
-          effect: { trust: { 6: 4 }, setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt2', checkWeek: 15 } },
+          effect: {
+            trust: { 6: 4 },
+            setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt2', checkWeek: 15 },
+            discoverSecret: { studentId: 6, key: 'burnout' },
+          },
         },
         {
           text: '拍拍他肩膀，「别把自己逼太紧」，让他先回去休息',
@@ -324,6 +332,7 @@ export const chainTriggerEvents = {
             trust: { 6: 2 },
             mental: 2,
             setChain: { type: 'zhao_yiming_burnout', firstChoice: 'opt3', checkWeek: 15 },
+            discoverSecret: { studentId: 6, key: 'burnout' },
           },
         },
       ],

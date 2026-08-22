@@ -19,6 +19,7 @@ import {
 import { wirePickAtNewGame } from './pickAtNewGame.js';
 import { gateWeekEvent, resolveRoleAnchors } from './chainGate.js';
 import { directWeek, isFragmentMoodCompatible } from './weekDirector.js';
+import { discoveryChainEvents } from '../data/discoveryEvents.js';
 import bgStudentsData from '../data/backgroundStudents.js';
 
 // 唯一ID生成器，避免同一毫秒内 Date.now() 重复导致 React key 冲突
@@ -317,7 +318,23 @@ function _getAllEvents() {
     ...(GameData.emergencyEvents || []),
     ...Object.values(chainTriggerEvents || {}),
     ...Object.values(chainFollowupEvents || {}),
+    ...Object.values(discoveryChainEvents || {}),
   ];
+}
+
+// 深度对话发现：effect.discoverSecret = { studentId, key }
+// 写入 discoveredSecrets[studentId]（secretKey 数组，供 talkData.getAvailableTopics 注入深度话题）
+function _applyDiscoverSecret(s, effect) {
+  const disc = effect && effect.discoverSecret;
+  if (!disc || !disc.key) return false;
+  const sid = parseInt(disc.studentId, 10);
+  if (isNaN(sid)) return false;
+  const cur = { ...(s.discoveredSecrets || {}) };
+  const arr = Array.isArray(cur[sid]) ? [...cur[sid]] : [];
+  if (!arr.includes(disc.key)) arr.push(disc.key);
+  cur[sid] = arr;
+  s.discoveredSecrets = cur;
+  return true;
 }
 
 // ============================================================
@@ -737,6 +754,11 @@ function _autoResolveEmergency(state, event) {
   // 下周 AP 惩罚
   if (effect.apPenalty) {
     s.nextWeekApPenalty = (s.nextWeekApPenalty || 0) + effect.apPenalty;
+  }
+
+  // 深度对话发现：记录学生秘密（供谈心深度话题注入）
+  if (effect.discoverSecret) {
+    _applyDiscoverSecret(s, effect);
   }
 
   // 余波
@@ -1566,6 +1588,31 @@ export default {
         });
       }
     });
+    // 5c3a2. 深度对话发现场景（discoveryEvents，与链式触发同构）
+    // 挂在 5c3a 之后执行以错开优先级：同一周内链式事件先入叙事队列
+    Object.values(discoveryChainEvents).forEach((trigger) => {
+      if (trigger.triggerWeek !== settledWeek) return;
+      if (_history.has(trigger.id)) return;
+      if (trigger.condition && !trigger.condition(newState)) return;
+      // P0门控：非主要学生的个人事件不触发
+      const gate = gateWeekEvent(trigger, newState.mainStudents);
+      if (!gate.allowed) return;
+      newState.eventHistory = [...newState.eventHistory, trigger.id];
+      newState.eventHistoryDays = [...(newState.eventHistoryDays || []), newState.absoluteDay || newState.day];
+      newState.eventHistoryStudents = [...(newState.eventHistoryStudents || []), trigger.involvedStudents || []];
+      trigger.segs.forEach((seg) => {
+        narration.push({ kind: 'story', id: _uid('discover_trig'), ...seg });
+      });
+      if (trigger.choice) {
+        narration.push({
+          kind: 'choice',
+          id: _uid('discover_trig_choice'),
+          prompt: trigger.choice.prompt,
+          options: trigger.choice.options,
+          involvedStudents: trigger.involvedStudents || null,
+        });
+      }
+    });
     // 5c3b. 验证事件（检查是否有链式事件到了验证周）
     const chainResult = checkChainEvents(newState, settledWeek);
     if (chainResult.updatedChains) {
@@ -2043,6 +2090,11 @@ export default {
     }
     if (effect.continueChain || effect.endChain) {
       newState.chainStates = applyChainChoice(newState, effect);
+    }
+
+    // 深度对话发现：记录学生秘密（供谈心深度话题注入）
+    if (effect.discoverSecret) {
+      _applyDiscoverSecret(newState, effect);
     }
 
     // 经验值（周事件选项也可能给经验）
@@ -3579,6 +3631,10 @@ export default {
       newState.chainStates = applyChainChoice(newState, effect);
     }
 
+    // 深度对话发现：记录学生秘密（供谈心深度话题注入）
+    if (effect.discoverSecret) {
+      _applyDiscoverSecret(newState, effect);
+    }
     // 记录事件及其发生日期（使用 absoluteDay 避免跨月计算错误）
     // 紧急事件已在 advanceWeek 步骤6 记录，此处仅记录未被提前登记的事件
     if (!newState.eventHistory.includes(state.currentEvent.id)) {
@@ -5048,7 +5104,7 @@ export default {
             name: '心力交瘁',
             type: 'bittersweet',
             description:
-              '你拼尽了全力，孩子们也算正常发挥，大部分人都有学上。但你知道自己油尽灯枯了。这一年你瘦了十斤，失眠了无数个夜晚，最后连笑都觉得累。教育这条路，你可能需要歇一歇了。',
+              '这一年你没使过多少劲，日子一天天滑过去。孩子们的精气神肉眼可见地垮了下去——早读越来越静，笑也越来越少。出分那天不算灾难，大部分人都有学上，可谁也没能往前多走一步。你坐在空教室里，头一次觉得，当班主任原来这么耗人。',
           },
         },
         chaos: {

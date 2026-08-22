@@ -561,6 +561,7 @@ function App() {
               developmentPath={(gameState.developmentPaths && gameState.developmentPaths[s.id]) || null}
               talkHistory={(gameState.talkHistory && gameState.talkHistory[s.id]) || null}
               absoluteDay={gameState.absoluteDay || 1}
+              discoveredSecrets={gameState.discoveredSecrets || {}}
               completedDeepTalks={gameState.completedDeepTalks || {}}
               onDeepTalkOptionSelect={handleDeepTalkOptionSelect}
             />

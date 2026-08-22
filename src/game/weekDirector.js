@@ -5,6 +5,7 @@
 import GameData from '../data/gameData.js';
 import { pactRequestEvents } from '../data/pactSystem.js';
 import { chainTriggerEvents } from '../data/chainEvents.js';
+import { discoveryChainEvents } from '../data/discoveryEvents.js';
 import { gateWeekEvent } from './chainGate.js';
 
 // 考试周
@@ -129,6 +130,17 @@ function collectScheduledTopics(state, settledWeek) {
       (!trigger.condition || trigger.condition(state))
     ) {
       topics.push(...(trigger.topics || ['chain']));
+    }
+  });
+
+  // 深度对话发现场景（与链式触发同构，计入计划内 topic 以压低当周随机事件预算）
+  Object.values(discoveryChainEvents).forEach((trigger) => {
+    if (
+      trigger.triggerWeek === settledWeek &&
+      !state.eventHistory.includes(trigger.id) &&
+      (!trigger.condition || trigger.condition(state))
+    ) {
+      topics.push(...(trigger.topics || ['discovery']));
     }
   });
 

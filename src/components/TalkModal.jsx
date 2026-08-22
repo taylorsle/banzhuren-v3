@@ -88,6 +88,7 @@ function TalkDialogModal({
   developmentPath,
   talkHistory,
   absoluteDay,
+  discoveredSecrets,
   completedDeepTalks,
   onDeepTalkOptionSelect,
 }) {
@@ -113,6 +114,8 @@ function TalkDialogModal({
       exploredPaths: [],
     },
     absoluteDay: absoluteDay || day || 1,
+    discoveredSecrets: discoveredSecrets || {},
+    completedDeepTalks: completedDeepTalks || {},
   });
 
   return (
