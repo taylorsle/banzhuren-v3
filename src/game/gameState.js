@@ -4469,12 +4469,15 @@ export default {
       差: [10, 30],
     };
     const bgIds = state.backgroundStudents || [];
+    // 背景板成绩耦合班级状态：35% 班级成绩 + 65% 平均心理（实测 avgMental 区分度更高）
+    const classState = 0.35 * state.classGrades + 0.65 * _calculateStateFields(state).avgMentalHealth;
+    const bgCoef = Math.max(0.68, Math.min(1.25, 0.72 + (classState / 100) * 0.48));
     const bgStudentObjs = bgIds
       .map((bgId) => {
         const bg = (bgStudentsData || []).find((b) => b.id === bgId);
         if (!bg) return null;
         const [lo, hi] = bgGradeRanges[bg.gradeBand] || [50, 65];
-        const grades = Math.round(lo + Math.random() * (hi - lo));
+        const grades = Math.round((lo + Math.random() * (hi - lo)) * bgCoef);
         return { id: bg.id, name: bg.name, stats: { grades } };
       })
       .filter(Boolean);
@@ -4781,11 +4784,12 @@ export default {
     // ===== 考试结果反哺班级状态 =====
     // 现实逻辑：考试结果会影响学生士气、学习氛围，进而影响后续学习状态
     const actualAvg = results.averageScore; // 实际平均分（满分750）
-    // 根据当前 classGrades 推算预期平均分
-    const expectedRatio = 0.5 + (newState.classGrades / 100) * 0.45;
-    // 语文150分×(-0.10) + 英语150分×(-0.05) = -22.5分，其余科目adjust=0
-    const subjectAdjustTotal = 150 * -0.1 + 150 * -0.05; // = -22.5
-    const expectedAvg = 750 * expectedRatio + subjectAdjustTotal;
+    // 根据当前 classGrades 推算预期平均分：与考试计分同源的非线性映射，封顶 0.86
+    const gE = newState.classGrades / 100;
+    const rawRatio = 0.34 + gE * 0.32 + gE * gE * 0.28 + (newState.classGrades - 65) * 0.001;
+    const expectedRatio = Math.min(0.86, rawRatio);
+    // 语文/英语等科目 adjust 偏移合计约 -22.5 分
+    const expectedAvg = 750 * expectedRatio - 22.5;
     const diff = actualAvg - expectedAvg; // 正=超预期，负=低于预期
 
     let feedbackText = '';
@@ -4990,19 +4994,12 @@ export default {
       // 周制行动点版：burnout 判定用 burnoutRisk（班级 avgMental 连续 3 周 < 45，或老师 mental 连续 2 周 < 30）
       const isBurnout = state.burnoutRisk === true;
 
-      // ===== 第一步：判定主结局维度（成绩+凝聚力）=====
+      // ===== 第一步：判定主结局维度（成绩+凝聚力，阈值来自120局实测标定表）=====
       let mainEnding;
-      if (finalScore > 62 && cohesion > 70) {
-        mainEnding = 'elite';
-      } else if (cohesion > 80) {
-        mainEnding = 'warm';
-      } else if (finalScore > 44) {
-        mainEnding = 'growth';
-      } else if (cohesion < 20) {
-        mainEnding = 'chaos';
-      } else {
-        mainEnding = 'growth'; // 兜底
-      }
+      if (finalScore >= 59 && cohesion >= 75) mainEnding = 'elite';
+      else if (cohesion >= 78 && finalScore >= 52) mainEnding = 'warm';
+      else if (finalScore < 48 || cohesion < 25) mainEnding = 'chaos';
+      else mainEnding = 'growth';
 
       // ===== 第二步：根据是否燃尽，组合不同结局文本 =====
       const endings = {
