@@ -901,6 +901,13 @@ const ENDING_EPILOGUES = {
       text: '学期结束那天，李主任在走廊碰到你，拍了拍你的肩：「辛苦了，这段时间大家都看在眼里。下学期……要不要歇一歇？」你张了张嘴，想说什么，最后只说了一个「嗯」。你回到办公室，在桌上趴了很久。窗外蝉鸣不止。你想起了李主任第一天说的那句话——「成绩很重要，但人更重要。」你没忘，只是忘了那个人也包括你自己。',
     },
   ],
+  ending_growth_burnout: [
+    { type: 'scene', text: '—— 教室 · 高考后第三天 ——' },
+    { type: 'narrator', text: '高考结束第三天，你回教室收拾东西。教室已经被打扫过了，桌椅排得整整齐齐，黑板擦得干干净净——干净得什么都没留下。没有人来，也没有留言。你在讲台上站了一会儿，发现这一年的记忆里，竟然找不出几个具体的画面。' },
+    { type: 'narrator', text: '不是没有过机会。有人上课睡觉的时候，有人在走廊发呆的时候，有人的成绩一路往下掉的时候——你都看见了。你总是想着明天再谈，下周再说。可班里那股气就是这样散掉的：早读的声音一天比一天小，课间的打闹慢慢没了，后来连吵架都少了。没有爆发，只有一点一点地凉下去。' },
+    { type: 'narrator', text: '出分那天不算灾难。大部分人都有学上，分数不高不低，就像这个班一整年的样子。学生们是三三两两走的，没有告别，也没有人哭。有个学生在校门口看见你，犹豫了一下，最后只是点了点头。' },
+    { type: 'narrator', text: '学期末的行政会上，主任照例念了一串数字，你的班在中间，不好不坏，没人多看一眼。散会后你一个人走回办公室，忽然觉得很累——不是身体累，是一种说不上来的空。你想，要是当初多管一次，哪怕就一次，会不会不一样。窗外的梧桐树沙沙地响。这个问题没有答案。' },
+  ],
   ending_chaos: [
     { type: 'scene', text: '—— 教室 · 高考前一周 ——' },
     {
@@ -1427,8 +1434,8 @@ export default {
     const pactMentalBonus = homeworkLoad === 'reduced' ? 0.3 : homeworkLoad === 'minimal' ? 0.5 : 0;
 
     // 步骤 2：教学自动结算（每周自动一次，不消耗 AP）
-    // 公式：classGrades += 0.5 + teaching * 0.2 - 少作业成长惩罚
-    const teachingDelta = 0.5 + (newState.teaching || 1) * 0.2 - pactGradePenalty;
+    // 公式：classGrades += 0.1 + teaching * 0.12 - 少作业成长惩罚（第二轮成长改制：压低被动成长，拉开主动运营差距）
+    const teachingDelta = 0.1 + (newState.teaching || 1) * 0.12 - pactGradePenalty;
     newState.classGrades = _clamp(newState.classGrades + teachingDelta, 0, 100);
     newState.teachingExp = (newState.teachingExp || 0) + 2;
     // 教学经验升级（统一 45 经验升级）
@@ -1455,7 +1462,7 @@ export default {
       stats: {
         ...s.stats,
         mental: _clamp(s.stats.mental - 0.3 - extraMentalDecay + pactMentalBonus, 0, 100),
-        grades: _clamp(s.stats.grades + 0.3, 0, 100),
+        grades: _clamp(s.stats.grades + 0.05 + (newState.teaching || 1) * 0.045, 0, 100),
       },
     }));
     // 3d. 班级凝聚力自然衰减：连续 7 周未管纪律时，每周 -0.3
@@ -5126,9 +5133,9 @@ export default {
       };
 
       const ending = endings[mainEnding][isBurnout ? 'burnout' : 'normal'];
-      // 结局尾声演出：growth 燃尽走"心力交瘁"尾声，其余主结局 normal/burnout 共用
+      // 结局尾声演出：growth 燃尽走"温水煮蛙"专属尾声，其余主结局 normal/burnout 共用
       let epilogueKey = `ending_${mainEnding}`;
-      if (mainEnding === 'growth' && isBurnout) epilogueKey = 'ending_burnout';
+      if (mainEnding === 'growth' && isBurnout) epilogueKey = 'ending_growth_burnout';
       return {
         ...ending,
         prelude: (AFTER_GAOKAO_EVENT && AFTER_GAOKAO_EVENT.segs) || [],
