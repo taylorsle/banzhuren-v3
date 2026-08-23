@@ -1444,6 +1444,8 @@ export default {
     // 步骤 2：教学自动结算（每周自动一次，不消耗 AP）
     // 公式：classGrades += 0.1 + teaching * 0.12 - 少作业成长惩罚（第二轮成长改制：压低被动成长，拉开主动运营差距）
     // 数值R3：约定惩罚设下限 -0.5；增益过软封顶线 82 后按剩余空间阻尼衰减
+    // 数值R4：快照系统性漂移前成绩，供步骤3e后"周净变化不低于-0.6"总闸收口
+    const cgBeforeSystematic = newState.classGrades;
     let teachingDelta = 0.1 + (newState.teaching || 1) * 0.12 - pactGradePenalty;
     teachingDelta = Math.max(-0.5, teachingDelta); // R3-3 约定惩罚下限
     teachingDelta = _dampCgGain(newState.classGrades, teachingDelta);
@@ -1480,12 +1482,15 @@ export default {
     if ((newState.daysSinceDiscipline || 0) >= 7) {
       newState.cohesion = _clamp(newState.cohesion - 0.3, 0, 100);
     }
-    // 3e. 数值R3：班级成绩高位维持损耗——超过 86 的部分每周折损 50%
+    // 3e. 数值R3：班级成绩高位维持损耗——超过 86 的部分每周折损
     const CG_MAINTAIN_FLOOR = 86;
-    const CG_MAINTAIN_K = 0.5;
+    const CG_MAINTAIN_K = 0.15; // 数值R4：0.5 → 0.15
     if (newState.classGrades > CG_MAINTAIN_FLOOR) {
       newState.classGrades -= (newState.classGrades - CG_MAINTAIN_FLOOR) * CG_MAINTAIN_K;
     }
+    // 数值R4：系统性漂移总闸——被动结算+约定惩罚+高位损耗合计，单周净降幅不低于 0.6
+    // （只罩系统性路径；事件/选项的离散 classGrades 效果走其他结算路径，不经过此收口）
+    newState.classGrades = Math.max(_clamp(newState.classGrades, 0, 100), cgBeforeSystematic - 0.6);
 
     // 步骤 4：Buff 结算（按 absoluteDay 计算，逻辑保留）
     // 简化处理：使用原 advanceTime 中的 buff 日结算逻辑（每日一次改为每周一次）
@@ -5085,11 +5090,11 @@ export default {
       const isBurnout = state.burnoutRisk === true;
 
       // ===== 第一步：判定主结局维度（成绩+凝聚力，阈值来自120局实测标定表）=====
-      // 数值R3：elite 增加过程门控——累计教学投入（教学类行动消耗的 AP 总量）≥ 160
-      const TEACH_AP_GATE = 160;
+      // 数值R3/R4：elite 过程门控——累计教学投入 ≥ 260AP；finalScore 线 59 → 58
+      const TEACH_AP_GATE = 260;
       const teachAp = (state.actionStatTotal && state.actionStatTotal['教学']) || 0;
       let mainEnding;
-      if (finalScore >= 59 && cohesion >= 75 && teachAp >= TEACH_AP_GATE) mainEnding = 'elite';
+      if (finalScore >= 58 && cohesion >= 75 && teachAp >= TEACH_AP_GATE) mainEnding = 'elite';
       else if (cohesion >= 78 && finalScore >= 52) mainEnding = 'warm';
       else if (finalScore < 48 || cohesion < 25) mainEnding = 'chaos';
       else mainEnding = 'growth';
