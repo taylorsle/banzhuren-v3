@@ -188,7 +188,7 @@ export const chainTriggerEvents = {
             '下课铃响，你在她桌边停下，弯腰轻声问：「还好吗？」她抬头看了你一眼，嘴唇动了动，最后摇了摇头。「没事。」和上次一样的两个字，但这次声音在发抖。你直起身，说了一句「我在办公室」就走了。你走到走廊时回头，她正把脸埋进手臂里，肩膀很轻地抖了一下。',
           effect: {
             trust: { 11: 2 },
-            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt1', checkWeek: 20 },
+            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt1', checkWeek: 19 },
           },
         },
         {
@@ -198,7 +198,7 @@ export const chainTriggerEvents = {
           effect: {
             trust: { 11: 1, 3: 2 },
             cohesion: 2,
-            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt2', checkWeek: 20 },
+            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt2', checkWeek: 19 },
           },
         },
         {
@@ -208,7 +208,7 @@ export const chainTriggerEvents = {
           effect: {
             mental: 1,
             trust: { 11: -1 },
-            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt3', checkWeek: 20 },
+            setChain: { type: 'he_mengyao_past_shadow', firstChoice: 'opt3', checkWeek: 19 },
           },
         },
       ],
@@ -218,7 +218,7 @@ export const chainTriggerEvents = {
     id: 'chain_zhou_zixuan_indie_game',
     topics: ["future"],
     type: 'zhou_zixuan_indie_game',
-    triggerWeek: 20,
+    triggerWeek: 22,
     condition: null,
     involvedStudents: [4],
     title: '独立游戏梦想',
@@ -1550,7 +1550,7 @@ export const chainFollowupEvents = {
         {
           text: '什么都没说，把U盘还他，附一句「继续保持」',
           result:
-            '你把U盘还给他，只说了一句「继续保持」。他显然没料到你会这么说，手里捏着U盘，站在原地愣了两秒。「就这？」他问，语气里带着点不信。「就这。」你说。他嘴角抽了一下，像是想笑又忍住了，转身走了。你知道，对周子轩这种信任上限只有70的学生，最好的方式不是管，是让他知道你看见了，但不评判。至于成绩——你自己心里记着，下周开始上课多点他回答问题就行了。',
+            '你把U盘还给他，只说了一句「继续保持」。他显然没料到你会这么说，手里捏着U盘，站在原地愣了两秒。「就这？」他问，语气里带着点不信。「就这。」你说。他嘴角抽了一下，像是想笑又忍住了，转身走了。你知道，对周子轩这种把刺竖在外头的学生，最好的方式不是管，是让他知道你看见了，但不评判。至于成绩——你自己心里记着，下周开始上课多点他回答问题就行了。',
           effect: { trust: { 4: 2 }, classGrades: 1, endChain: true },
         },
       ],
