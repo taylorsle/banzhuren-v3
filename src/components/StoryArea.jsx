@@ -131,6 +131,7 @@ function StoryArea({
   onAdvanceWeek,
   weekIndex,
   actionPoints,
+  children,
 }) {
   const bottomRef = useRef(null);
   const displayedSet = React.useMemo(() => new Set(displayedIds || []), [displayedIds]);
@@ -316,6 +317,9 @@ function StoryArea({
           <div ref={bottomRef}></div>
         </div>
       </div>
+      {/* 对话面板挂载点：位于 .main-area 内、story-area 之后，
+          使 position:absolute 的滑出面板以纸面区域为定位锚点（纸内滑出） */}
+      {children}
     </div>
   );
 }

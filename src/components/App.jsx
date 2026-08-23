@@ -487,8 +487,81 @@ function App() {
             weekIndex={gameState.weekIndex}
             actionPoints={gameState.actionPoints}
             displayedIds={displayedStoryIds}
-          />
-        </div>
+          >
+            {/* 谈心 - 学生选择弹窗（挂载进 main-area，回归纸内滑出设计） */}
+            {gameState.phase === 'talk' && gameState.talkState && gameState.talkState.step === 'select' && (
+              <TalkStudentSelectModal
+                students={gameState.students}
+                trustMap={gameState.trustMap}
+                interactionMap={gameState.studentInteractions}
+                insightLevel={gameState.insight}
+                onSelect={handleTalkStudentSelect}
+                onClose={handleTalkCancel}
+              />
+            )}
+
+            {/* 谈心 - 对话弹窗 */}
+            {gameState.phase === 'talk' &&
+              gameState.talkState &&
+              gameState.talkState.step !== 'select' &&
+              (() => {
+                const s = gameState.students.find((s) => s.id === gameState.talkState.studentId);
+                const t = gameState.trustMap[gameState.talkState.studentId] || 20;
+                const inter = gameState.studentInteractions[gameState.talkState.studentId] || 0;
+                const unlockLevel = UnlockSystem.getUnlockLevel(s.id, inter, t, gameState.insight);
+                const info = UnlockSystem.getStudentDisplayInfo(s, unlockLevel, t);
+                const recentEvents = GameState.getStudentRecentEvents(gameState, s.id);
+                return (
+                  <TalkDialogModal
+                    student={s}
+                    trust={t}
+                    insightLevel={gameState.insight}
+                    unlockLevel={unlockLevel}
+                    studentTags={info.tags || []}
+                    recentEvents={recentEvents}
+                    day={gameState.weekIndex || 1}
+                    talkState={gameState.talkState}
+                    onTopicSelect={handleTalkTopicSelect}
+                    onEnd={handleTalkEnd}
+                    onContinue={handleTalkContinue}
+                    onPathOptionSelect={handlePathOptionSelect}
+                    developmentPath={(gameState.developmentPaths && gameState.developmentPaths[s.id]) || null}
+                    talkHistory={(gameState.talkHistory && gameState.talkHistory[s.id]) || null}
+                    absoluteDay={gameState.absoluteDay || 1}
+                    discoveredSecrets={gameState.discoveredSecrets || {}}
+                    completedDeepTalks={gameState.completedDeepTalks || {}}
+                    onDeepTalkOptionSelect={handleDeepTalkOptionSelect}
+                  />
+                );
+              })()}
+
+            {/* 联系家长 - 学生选择弹窗 */}
+            {gameState.phase === 'call_parent' &&
+              gameState.callParentState &&
+              gameState.callParentState.step === 'select' && (
+                <CallParentSelectModal
+                  students={gameState.students}
+                  trustMap={gameState.trustMap}
+                  interactionMap={gameState.studentInteractions}
+                  insightLevel={gameState.insight}
+                  onSelect={handleCallParentStudentSelect}
+                  onClose={handleCallParentCancel}
+                />
+              )}
+
+            {/* 联系家长 - 通话弹窗 */}
+            {gameState.phase === 'call_parent' &&
+              gameState.callParentState &&
+              gameState.callParentState.step === 'call' && (
+                <CallParentDialogModal
+                  student={gameState.students.find((s) => s.id === gameState.callParentState.studentId)}
+                  callState={gameState.callParentState}
+                  onContinue={handleCallParentContinue}
+                  onEnd={handleCallParentEnd}
+                />
+              )}
+          </StoryArea>
+      </div>
 
         {/* 右侧边栏 */}
         <RightSidebar
@@ -521,53 +594,6 @@ function App() {
         />
       )}
 
-      {/* 谈心 - 学生选择弹窗 */}
-      {gameState.phase === 'talk' && gameState.talkState && gameState.talkState.step === 'select' && (
-        <TalkStudentSelectModal
-          students={gameState.students}
-          trustMap={gameState.trustMap}
-          interactionMap={gameState.studentInteractions}
-          insightLevel={gameState.insight}
-          onSelect={handleTalkStudentSelect}
-          onClose={handleTalkCancel}
-        />
-      )}
-
-      {/* 谈心 - 对话弹窗 */}
-      {gameState.phase === 'talk' &&
-        gameState.talkState &&
-        gameState.talkState.step !== 'select' &&
-        (() => {
-          const s = gameState.students.find((s) => s.id === gameState.talkState.studentId);
-          const t = gameState.trustMap[gameState.talkState.studentId] || 20;
-          const inter = gameState.studentInteractions[gameState.talkState.studentId] || 0;
-          const unlockLevel = UnlockSystem.getUnlockLevel(s.id, inter, t, gameState.insight);
-          const info = UnlockSystem.getStudentDisplayInfo(s, unlockLevel, t);
-          const recentEvents = GameState.getStudentRecentEvents(gameState, s.id);
-          return (
-            <TalkDialogModal
-              student={s}
-              trust={t}
-              insightLevel={gameState.insight}
-              unlockLevel={unlockLevel}
-              studentTags={info.tags || []}
-              recentEvents={recentEvents}
-              day={gameState.weekIndex || 1}
-              talkState={gameState.talkState}
-              onTopicSelect={handleTalkTopicSelect}
-              onEnd={handleTalkEnd}
-              onContinue={handleTalkContinue}
-              onPathOptionSelect={handlePathOptionSelect}
-              developmentPath={(gameState.developmentPaths && gameState.developmentPaths[s.id]) || null}
-              talkHistory={(gameState.talkHistory && gameState.talkHistory[s.id]) || null}
-              absoluteDay={gameState.absoluteDay || 1}
-              discoveredSecrets={gameState.discoveredSecrets || {}}
-              completedDeepTalks={gameState.completedDeepTalks || {}}
-              onDeepTalkOptionSelect={handleDeepTalkOptionSelect}
-            />
-          );
-        })()}
-
       {/* 事件弹窗 */}
       {gameState.phase === 'event' && gameState.currentEvent && (
         <EventModal event={gameState.currentEvent} onChoice={handleEventChoice} />
@@ -576,30 +602,6 @@ function App() {
       {/* 班会主题选择弹窗 */}
       {gameState.phase === 'class_meeting' && (
         <ClassMeetingModal themes={GameState.classMeetingThemes} onSelect={handleClassMeetingTheme} />
-      )}
-
-      {/* 联系家长 - 学生选择弹窗 */}
-      {gameState.phase === 'call_parent' &&
-        gameState.callParentState &&
-        gameState.callParentState.step === 'select' && (
-          <CallParentSelectModal
-            students={gameState.students}
-            trustMap={gameState.trustMap}
-            interactionMap={gameState.studentInteractions}
-            insightLevel={gameState.insight}
-            onSelect={handleCallParentStudentSelect}
-            onClose={handleCallParentCancel}
-          />
-        )}
-
-      {/* 联系家长 - 通话弹窗 */}
-      {gameState.phase === 'call_parent' && gameState.callParentState && gameState.callParentState.step === 'call' && (
-        <CallParentDialogModal
-          student={gameState.students.find((s) => s.id === gameState.callParentState.studentId)}
-          callState={gameState.callParentState}
-          onContinue={handleCallParentContinue}
-          onEnd={handleCallParentEnd}
-        />
       )}
 
       {/* 月考结果弹窗 */}
