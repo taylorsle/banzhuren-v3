@@ -4,7 +4,7 @@
 //   高考映射分 = (平均分 - 300) / 4.5，钳制在 0~100
 //   燃尽标记 isBurnout = state.burnoutRisk === true（班级 avgMental 连续 3 周 < 45 或老师 mental 连续 2 周 < 30）
 // 主结局维度（自上而下命中，阈值来自120局实测标定表）：
-//   elite : finalScore ≥ 59 且 cohesion ≥ 75
+//   elite : finalScore ≥ 59 且 cohesion ≥ 75 且累计教学投入 ≥ 160AP（数值R3 过程门控）
 //   warm  : cohesion ≥ 78 且 finalScore ≥ 52（未命中 elite 时）
 //   chaos : finalScore < 48 或 cohesion < 25
 //   growth: 其余情况兜底
@@ -16,7 +16,7 @@ export default [
     type: 'best',
     description:
       '全班发挥出色，多人考入顶尖学府。你站在毕业典礼的讲台上，看着台下一张张笑脸，知道这一年的辛苦都值了。你成为了传说中的名师。',
-    condition: '综合分 ≥ 59 且 凝聚力 ≥ 75（未燃尽）',
+    condition: '综合分 ≥ 59 且 凝聚力 ≥ 75 且累计教学投入 ≥ 160AP（未燃尽）',
   },
   {
     id: 'ending_elite_burnout',
@@ -24,7 +24,7 @@ export default [
     type: 'bittersweet',
     description:
       '孩子们考得都很好，多人考入了理想的大学。但你没有出现在毕业典礼上——高考结束的第二天，你就因为过度劳累住进了医院。看着家长群里满屏的感谢，你躺在病床上笑了笑。这一切，值得吗？也许吧。',
-    condition: '综合分 ≥ 59 且 凝聚力 ≥ 75，且 burnoutRisk 为真',
+    condition: '综合分 ≥ 59 且 凝聚力 ≥ 75 且累计教学投入 ≥ 160AP，且 burnoutRisk 为真',
   },
   {
     id: 'ending_warm',

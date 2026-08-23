@@ -346,6 +346,14 @@ function _clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
 }
 
+// 班级成绩增益软阻尼（数值R3）：82 分以下全额收益，越高收益越薄，趋近 100 时归零
+function _dampCgGain(current, gain) {
+  if (gain <= 0) return gain;
+  const SOFT = 82;
+  if (current <= SOFT) return gain;
+  return gain * Math.max(0, (100 - current) / (100 - SOFT));
+}
+
 // 计算班级 6 个状态字段（周剧情生成的输入）
 // 返回：{ cohesion, classGrades, avgMentalHealth, studyEnthusiasm, disciplineLevel, avgTrust, lastWeekGrades }
 function _calculateStateFields(state) {
@@ -1435,7 +1443,10 @@ export default {
 
     // 步骤 2：教学自动结算（每周自动一次，不消耗 AP）
     // 公式：classGrades += 0.1 + teaching * 0.12 - 少作业成长惩罚（第二轮成长改制：压低被动成长，拉开主动运营差距）
-    const teachingDelta = 0.1 + (newState.teaching || 1) * 0.12 - pactGradePenalty;
+    // 数值R3：约定惩罚设下限 -0.5；增益过软封顶线 82 后按剩余空间阻尼衰减
+    let teachingDelta = 0.1 + (newState.teaching || 1) * 0.12 - pactGradePenalty;
+    teachingDelta = Math.max(-0.5, teachingDelta); // R3-3 约定惩罚下限
+    teachingDelta = _dampCgGain(newState.classGrades, teachingDelta);
     newState.classGrades = _clamp(newState.classGrades + teachingDelta, 0, 100);
     newState.teachingExp = (newState.teachingExp || 0) + 2;
     // 教学经验升级（统一 45 经验升级）
@@ -1468,6 +1479,12 @@ export default {
     // 3d. 班级凝聚力自然衰减：连续 7 周未管纪律时，每周 -0.3
     if ((newState.daysSinceDiscipline || 0) >= 7) {
       newState.cohesion = _clamp(newState.cohesion - 0.3, 0, 100);
+    }
+    // 3e. 数值R3：班级成绩高位维持损耗——超过 86 的部分每周折损 50%
+    const CG_MAINTAIN_FLOOR = 86;
+    const CG_MAINTAIN_K = 0.5;
+    if (newState.classGrades > CG_MAINTAIN_FLOOR) {
+      newState.classGrades -= (newState.classGrades - CG_MAINTAIN_FLOOR) * CG_MAINTAIN_K;
     }
 
     // 步骤 4：Buff 结算（按 absoluteDay 计算，逻辑保留）
@@ -2238,6 +2255,10 @@ export default {
     const apCost = action.cost?.ap || 0;
     newState.actionPoints = Math.max(0, (newState.actionPoints || 0) - apCost);
 
+    // 数值R3：按分类累计 AP 消耗（供结局过程门控，如 elite 需累计教学投入）
+    if (!newState.actionStatTotal) newState.actionStatTotal = { 教学: 0, 关怀: 0, 管理: 0 };
+    newState.actionStatTotal[action.category] = (newState.actionStatTotal[action.category] || 0) + apCost;
+
     // 记录本周最后执行的操作（供 requiredAction 事件判定）
     newState.lastWeekAction = actionId;
 
@@ -2249,7 +2270,13 @@ export default {
     if (effect.apGain) {
       newState.actionPoints = Math.min(newState.maxActionPoints || 10, newState.actionPoints + effect.apGain);
     }
-    if (effect.classGrades) newState.classGrades = _clamp(newState.classGrades + effect.classGrades, 0, 100);
+    // 数值R3：行动带来的成绩增益走软封顶阻尼
+    if (effect.classGrades)
+      newState.classGrades = _clamp(
+        newState.classGrades + _dampCgGain(newState.classGrades, effect.classGrades),
+        0,
+        100
+      );
     if (effect.cohesion) newState.cohesion = _clamp(newState.cohesion + effect.cohesion, 0, 100);
     if (effect.studentMental && !isSpecialFlow) {
       newState.students = newState.students.map((s) => ({
@@ -5058,8 +5085,11 @@ export default {
       const isBurnout = state.burnoutRisk === true;
 
       // ===== 第一步：判定主结局维度（成绩+凝聚力，阈值来自120局实测标定表）=====
+      // 数值R3：elite 增加过程门控——累计教学投入（教学类行动消耗的 AP 总量）≥ 160
+      const TEACH_AP_GATE = 160;
+      const teachAp = (state.actionStatTotal && state.actionStatTotal['教学']) || 0;
       let mainEnding;
-      if (finalScore >= 59 && cohesion >= 75) mainEnding = 'elite';
+      if (finalScore >= 59 && cohesion >= 75 && teachAp >= TEACH_AP_GATE) mainEnding = 'elite';
       else if (cohesion >= 78 && finalScore >= 52) mainEnding = 'warm';
       else if (finalScore < 48 || cohesion < 25) mainEnding = 'chaos';
       else mainEnding = 'growth';
