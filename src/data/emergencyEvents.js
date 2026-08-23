@@ -858,6 +858,127 @@ export const emergencyEvents = [
       },
     ],
   },
+
+{
+  id: 'emerg_health_1',
+  topics: ['身体突发', '晕倒', '疲劳'],
+  moodHint: 'negative',
+  title: '早读骚动',
+  description: '—— 教室 · 早读 ——\n赵一鸣读书的声音越来越低，忽然书砸在桌上，人往旁边一歪。班里炸开。你冲过去，他额头一层冷汗，眼睛还睁着，气音说，"我没事"。',
+  condition: (s) => s.weekIndex >= 12,
+  category: 'health',
+  choices: [
+    { text: '亲自送医务室，联系家长，下午让他回家休息', result: '医务室说是睡眠不足加没吃早饭。他爸来接，在门口说，"老师，他天天熬过十二点"。你查晚自习考勤，上周他全勤。', effect: { studentMental: +2, cohesion: +2, classGrades: -1 }, aftermath: { weeksLater: 2, text: '赵一鸣回来放了一箱牛奶在你桌上，"老师，我现在十一点前睡"。名次掉一点，他倒稳了些。' } },
+    { text: '让体育老师扶去医务室并联系家长，你留下稳班', result: '班里继续读书，可一半人的眼神往门口飘。下午他回来说没事，远远冲你摆手。晚自习，他又摊开一套新卷子。', effect: { cohesion: +1, classGrades: +1, studentMental: -1 } },
+    { text: '让他喝点糖水缓一缓，"高三了，都得扛"', result: '他点头回座位继续读，声音发飘。第三节课，他出去吐了一次。几个学生看你，你没接那个眼神，后来一直没敢接。', effect: { studentMental: -3, cohesion: -2 } }
+  ]
+},
+
+{
+  id: 'emerg_academic_1',
+  topics: ['成绩断崖', '集体考砸', '学科'],
+  moodHint: 'negative',
+  title: '物理成绩单',
+  description: '—— 办公室 · 物理考后 ——\n物理老师把成绩单拍在你桌上，没坐。"班均六十一，比平行班低十。"你扫一眼，中段大面积塌方，最高分只有八十三。他说这内容讲过两遍。',
+  condition: (s) => s.classGrades <= 55,
+  category: 'academic',
+  choices: [
+    { text: '和物理老师对两节晚自习筛错因，本周加一节补偿课', result: '筛出一半错题卡在同一个模型上。补偿课只讲这一类，下课有人围着问。下周小测，班均拉回来七分。', effect: { classGrades: +3, cohesion: +1, studentMental: -1 }, aftermath: { weeksLater: 2, text: '物理老师在课上说，"这个班开始问问题了"。语气还是平，但下课多留了两分钟。' } },
+    { text: '安排物理老师下班讲话，你主持', result: '他讲了十分钟，语气冲，半个班低头。课后有人去问题，多数没动。态度传达到位，效果两说。', effect: { classGrades: +1, studentMental: -1 } },
+    { text: '班会狠批全班，每人写反思', result: '教室安静得能听见风扇。反思全交了，字迹雷同。物理老师听说后过来讲，"别逼太紧"。下次考试，班均又掉两分。', effect: { classGrades: -2, studentMental: -3, cohesion: -2 } }
+  ]
+},
+
+{
+  id: 'emerg_relationship_1',
+  topics: ['好友闹翻', '冷战', '同伴关系'],
+  moodHint: 'negative',
+  title: '裂成两半',
+  description: '—— 教室 · 课间 ——\n第三排那两个总黏在一起的女生，今天一句话没说。一个把椅子挪开半米，另一个把窗户摔上。苏晚晴过去劝，两边都不给脸。班里有人小声猜该站哪边。',
+  condition: (s) => s.cohesion <= 60,
+  category: 'relationship',
+  choices: [
+    { text: '分别叫出来，各听各的，不评判', result: '一个哭着讲完，一个只说"你去问她"。你没传话。第二天两人还是不说话，但椅子挪回来了。苏晚晴跟你汇报，"至少不瞪了"。', effect: { cohesion: +2, studentMental: +1 } },
+    { text: '把两人一起叫来，当面说开', result: '沉默两分钟，然后抢着说，你按住这边那边又起。最后你判各道歉。两人齐声"对不起"，平得像念稿。全班都看出没解决。', effect: { cohesion: -1, studentMental: -1 } },
+    { text: '冷战而已，先不介入', result: '一周后两人各自拉了几个人，传纸条分阵营，值日都开始分不开。苏晚晴来问你怎么办。', effect: { cohesion: -3, studentMental: -1 }, aftermath: { weeksLater: 1, text: '班里安静地分成两拨，搞活动时一拨喊好，另一拨就沉默。' } }
+  ]
+},
+
+{
+  id: 'emerg_mental_1',
+  topics: ['持续低落', '自我封闭', '重点关注'],
+  moodHint: 'negative',
+  title: '安静的一周',
+  description: '—— 教室 · 这几天 ——\n何梦瑶已经一周没跟任何人说话了。不是平时那种安静，是别人跟她讲话也不接。值日不做，作业交一半，课间就坐着盯一页书，不翻。',
+  condition: (s) => s.avgTrust <= 45,
+  category: 'mental',
+  choices: [
+    { text: '递一张纸条，"不用回。只是想让你知道，有人在留意你"', result: '纸条没回。两天后收上来的作业里多了一行小字，"谢谢老师"。她还是不说话，但上课开始抬头看黑板了。', effect: { studentMental: +3, cohesion: +1 }, aftermath: { weeksLater: 2, text: '何梦瑶开始回应别人的点头，偶尔在走廊问一句题。慢，但在往前走。' } },
+    { text: '安排附近一个同学陪坐，不硬聊，就陪着', result: '那个同学在她旁边坐了三天，没多话，递过一次糖。第四天，何梦瑶把糖纸收进了笔袋。', effect: { studentMental: +2, cohesion: +1 } },
+    { text: '当众叫她名字，"你最近怎么回事"', result: '她站起来，目光在教室里扫了一圈，"没怎么"。声音平得像一条线。之后作业干脆不交了。你这才明白，是把她的角落晒到太阳底下了。', effect: { studentMental: -3, cohesion: -2 } }
+  ]
+},
+
+{
+  id: 'emerg_family_1',
+  topics: ['家庭变故', '家长来电', '出国'],
+  moodHint: 'negative',
+  title: '家里来的电话',
+  description: '—— 办公室 · 下午 ——\n黄诗琪妈妈打来电话，先请你保密，再说她和爸爸决定分开，高考完就送孩子出国。"先别告诉她，高三了。"挂了电话，黄诗琪抱着作业站在办公室外，不知站了多久。',
+  condition: (s) => s.weekIndex >= 18,
+  category: 'family',
+  choices: [
+    { text: '接过作业，"进来坐会儿"，不提那个话题', result: '她坐了十分钟没说话，走时说"老师，我没事"。第二天她照常八卦，只是出国话题再不接了。', effect: { studentMental: +1, cohesion: +1 } },
+    { text: '轻轻问一句，"刚才，听到什么了吗"', result: '她顿了顿，"听到一点"。你说大人的事还没定。她说"我知道"。那天晚自习她的台灯熄得最晚，第二天照样说笑，嗓子哑了。', effect: { studentMental: +1 } },
+    { text: '替她妈妈保密，彻底装作不知道', result: '两周后黄诗琪忽然问，"老师，你是不是知道什么"。你顿了一秒，她点头，"懂了"。当天下午她在教室收拾东西，苏晚晴来报，她说要回家几天。', effect: { studentMental: -3, cohesion: -1 }, aftermath: { weeksLater: 1, text: '黄诗琪三天后回来，照样说笑，只是不再提家里。' } }
+  ]
+},
+
+{
+  id: 'emerg_discipline_2',
+  topics: ['集体违纪', '逃自习', '纪律'],
+  moodHint: 'negative',
+  title: '空掉的后两排',
+  description: '—— 教室 · 晚自习 ——\n晚自习开始二十分钟，你推门，后两排空着，六个人。班长记的是"去厕所"，可没人回来过。操场方向传来压着的哄笑，混着拍球声。',
+  condition: (s) => s.disciplineLevel <= 55,
+  category: 'discipline',
+  choices: [
+    { text: '去操场把人叫回来，今晚不训，明天谈', result: '六个人排队回来，孙浩宇路过你身边嬉皮笑脸，"老师，我们的错"。你说"明天算账"。第二天逐个谈，都说坐不住，你给他们匀了一小时打球。', effect: { cohesion: +2, studentMental: +1 } },
+    { text: '站在门口等，不叫，让他们自己回来', result: '四十分钟后六个人溜回来，看到你站着，僵住。你只说"回座位"。这次过了，可下周又有人"上厕所"不回来。', effect: { studentMental: +1, classGrades: -1 } },
+    { text: '当场抓回，罚站加检讨', result: '六个人在走廊站到熄灯，路过的都看。检讨全交了，字迹雷同。那周自习很静，静得有点赌气。后几排开始不交作业。', effect: { cohesion: -3, studentMental: -2, classGrades: -1 }, aftermath: { weeksLater: 1, text: '逃的人没了，可你推门进去，班里总要先静一秒，才有声音。' } }
+  ]
+},
+
+{
+  id: 'emerg_health_2',
+  topics: ['换季流感', '集体病假', '班级节奏'],
+  moodHint: 'negative',
+  title: '十一张假条',
+  description: '—— 教室 · 周一早 ——\n你的桌上一早摞了十一张假条，全是发烧。教室里几个戴口罩的趴着，年级主任打电话问情况，语气急。黑板上的倒计时数字没擦。',
+  condition: (s) => s.weekIndex >= 26 && s.weekIndex <= 36,
+  category: 'health',
+  choices: [
+    { text: '开窗通风，病的都回家休息，和科任商量放慢进度', result: '科任被你逐个谈下来，进度停两天，作业收一半。有家长发消息感谢，年级主任提醒"注意节奏"。你把计划自己改了。', effect: { studentMental: +2, cohesion: +1, classGrades: -1 } },
+    { text: '病的去医务室休息，健康的正常上课', result: '班里分成两半，医务室惦记落课，教室惦记下一个是不是自己。三天后出勤稳住，可人心这几天一直悬着。', effect: { classGrades: +1, studentMental: -1 } },
+    { text: '"高三不能停，一节课都不能落"', result: '第二天又多五个戴口罩的，其中一个烧到三十八度五，硬撑着坐。第三天那人在课上倒下，家长赶到学校。', effect: { studentMental: -3, classGrades: -2, cohesion: -2 } }
+  ]
+},
+
+{
+  id: 'emerg_relationship_2',
+  topics: ['跨班冲突', '打架', '对外摩擦'],
+  moodHint: 'negative',
+  title: '抢场',
+  description: '—— 操场 · 课间 ——\n张昊天和隔壁班一个学生被几个人拉开，两边衣领都揪着。起因是一块球场。你赶到时他先松的手，对面还在骂。隔壁班班主任站在那头，看你。',
+  condition: (s) => s.daysSinceDiscipline >= 6,
+  category: 'relationship',
+  choices: [
+    { text: '先把自己人带回，当面向隔壁班主任道歉，再查原委', result: '张昊天一路没说话。你问，他说"他们先来抢场"。你说场可以谈，手不能动。他沉默一会儿，"行"。隔壁班那边也算下了台阶。', effect: { cohesion: +1, studentMental: +1 }, aftermath: { weeksLater: 1, text: '隔壁班主任在走廊冲你点头。球场后来定了分时段，是两边学生自己谈的。' } },
+    { text: '两边各打五十大板，让他们当场互道歉', result: '两人面对面说了"对不起"，谁也不看谁。事按住了，可下次体育课，两边隔着球场互相打量。体育老师来问，要不要分开上。', effect: { cohesion: -1, studentMental: -1 } },
+    { text: '先护自己人，跟隔壁班主任当场理论', result: '你说自己学生先被推，对面笑了。两班学生看着两个班主任对峙。张昊天拉你袖子，"老师，算了"。一下午他没看你。', effect: { cohesion: -1, studentMental: -2 } }
+  ]
+}
+
 ];
 
 // 概率修正规则（按周结算时叠加）

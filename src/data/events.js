@@ -833,7 +833,233 @@ export const randomEvents = [
         effect: { studentObedience: -2, classGrades: -1 },
       },
     ],
-  },
+  },
+
+{
+  id: 'event_16',
+  topics: ['成绩焦虑', '对答案'],
+  moodHint: 'negative',
+  title: '算分',
+  description: '—— 教室 · 小测后 ——\n课间你路过，赵一鸣正拿红笔在小测卷边上一行行加减，算到第三遍。旁边有人问"几分"，他手一抖，笔尖戳破了纸。"没……还没算完。"',
+  requiredAction: ['talk'],
+  involvedStudents: [6],
+  choices: [
+    { text: '坐下来，陪他把卷子翻回正面', result: '他算分的手停了。你说不急，他嗯了一声，开始看错题而不是算排名。', effect: { studentMental: +3, insightExp: +1 } },
+    { text: '让他算完，顺口问句"这次比上次难不难"', result: '他报了个分数，没抬头。情绪没崩也没好，就是惯性往前算。', effect: { studentMental: 0, classGrades: +1 } },
+    { text: '提醒他"算排名没用，把错题弄懂才是"', result: '他点点头，把卷子收进抽屉。但晚自习你没看见他翻开过。', effect: { studentMental: -2, classGrades: -1 } }
+  ]
+},
+
+{
+  id: 'event_17',
+  topics: ['手机', '电子设备', '副业'],
+  moodHint: 'negative',
+  title: '屏幕微光',
+  description: '—— 教室 · 晚自习 ——\n你从后窗看进去，周子轩桌上摞着两本书挡着，手机屏的微光从书缝里漏出来。走近了才发现不是在查题——他在改一段代码。',
+  requiredAction: ['correct_homework'],
+  involvedStudents: [4],
+  choices: [
+    { text: '没收前先问一句"最近在忙什么"', result: '他顿了一下，含糊说"一个东西"。你说自习时间归自习，他没顶嘴，把手机递了过来。', effect: { obedience: +2, insightExp: +2 } },
+    { text: '只敲桌子示意收起来，不没收', result: '他缩了缩脖子把手机塞兜里。后半节老实了，但你知道没断根。', effect: { obedience: +1, studentMental: 0 } },
+    { text: '当众没收并说"自习不是给你写代码的"', result: '他脸一沉，没说话。手机上交了，但接下来一周他交作业都带着股气。', effect: { obedience: +3, cohesion: -2, studentMental: -2 } }
+  ]
+},
+
+{
+  id: 'event_18',
+  topics: ['同学矛盾', '小团体', '冷暴力'],
+  moodHint: 'negative',
+  title: '空着的座位',
+  description: '—— 教室 · 课间 ——\n你注意到何梦瑶旁边的位置空了——原本坐那的女生这几天总往后面挪。何梦瑶低头写作业，像没察觉。走廊上几个女生捂着嘴笑，声音压得很低。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [11],
+  choices: [
+    { text: '不动声色，借"重新排座"打散小圈子', result: '你没点破，把那几个女生拆到不同排。何梦瑶没抬头，但第二天她没再把椅子往墙边挪。', effect: { cohesion: +3, studentMental: +2 } },
+    { text: '找那几个女生单独提醒一句', result: '她们当面应得乖巧。散了之后何梦瑶那边安静了两天，又恢复原样。', effect: { cohesion: +1, studentMental: 0 } },
+    { text: '当众点"别搞小动作"', result: '教室瞬间安静。那几个女生脸涨红，何梦瑶反倒把头埋得更低。', effect: { cohesion: -3, studentMental: -3 } }
+  ]
+},
+
+{
+  id: 'event_19',
+  topics: ['家庭', '家长来电', '期望'],
+  moodHint: 'neutral',
+  title: '一通电话',
+  description: '—— 办公室 · 午间 ——\n陈浩然他爸打来电话，不是投诉，是问。"老师，浩然最近……还行吧？他回家不太说话。"电话那头顿了顿，"我怕我多问一句他又烦。"',
+  requiredAction: ['talk'],
+  involvedStudents: [2],
+  choices: [
+    { text: '如实说他在校还行，建议别盯着成绩问', result: '电话那头松了口气。当晚你找陈浩然随口聊两句球赛，他难得多说了几句。', effect: { cohesion: +2, insightExp: +2 } },
+    { text: '打太极"成绩还稳定，您放心"', result: '他爸应了声"谢谢老师"挂了。陈浩然第二天没任何变化。', effect: { insightExp: 0, studentMental: 0 } },
+    { text: '回头跟陈浩然说"你爸挺担心你"', result: '他愣了一下，没接话。当天训练他一个人练到最晚，谁喊都不走。', effect: { studentMental: -2, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_20',
+  topics: ['兴趣与学业', '梦想', '抉择'],
+  moodHint: 'neutral',
+  title: '抽屉里的稿子',
+  description: '—— 教室 · 自习收作业 ——\n收作业时一张纸从沈知夏抽屉滑出来，是篇没写完的小说，边角卷了。她伸手要捡，又缩回去。你扫了一眼开头，文笔是真的好。"数理"那栏的作业本却还空着。',
+  requiredAction: ['talk'],
+  involvedStudents: [5],
+  choices: [
+    { text: '把稿子还她，只问"数理作业什么时候交"', result: '她红着脸说"明天"。第二天不仅交了，还在作业末尾夹了张纸条，写着"谢谢老师没念出来"。', effect: { studentMental: +3, classGrades: +1, insightExp: +2 } },
+    { text: '还稿子，顺嘴说句"别误了正课"', result: '她点点头收好。作业交了，但小说还是照写不误，只是藏得更深。', effect: { classGrades: +1, studentMental: 0 } },
+    { text: '把稿子收走，说"高考前这些先收着"', result: '她没争，把作业本交了。之后一周她上课照常，可你看她眼神是空的。', effect: { studentMental: -4, classGrades: +1, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_21',
+  topics: ['身体不适', '体育课', '冲动'],
+  moodHint: 'negative',
+  title: '着地那一下',
+  description: '—— 操场 · 体育课 ——\n体育老师喊你别走。孙浩宇跳箱逞能，没助跑直接上，着地那一下脚踝一歪，整个人栽在垫子外。他撑着坐起来，龇牙还嘴硬"没事没事"，脸已经白了。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [12],
+  choices: [
+    { text: '马上送医务室，顺便点他"逞能也得看场合"', result: '他瘸着腿被你架走，嘴上还在贫。第二天上课他脚踝绑着绷带，安分了不少。', effect: { studentMental: +1, obedience: +2 } },
+    { text: '让体育老师看着处理，你回去上课', result: '体育老师给他冰敷了一下。他下午一瘸一拐还来上课，嘴硬说"小伤"。', effect: { studentMental: 0, obedience: +1 } },
+    { text: '训他"给你能的，伤了耽误复习谁负责"', result: '他不吭声了，低头揉脚踝。之后几天体育课他都站边上，不再碰器械。', effect: { studentMental: -3, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_22',
+  topics: ['课堂', '质疑', '思辨'],
+  moodHint: 'neutral',
+  title: '黑板上那道题',
+  description: '—— 教室 · 数学课 ——\n你刚写完板书，周子轩举手："老师这步有问题。"全班抬头。他站起来，三两句把你的推导挑了个缝——挑得还真在点子上。底下有人开始翻书对。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [4],
+  choices: [
+    { text: '当场认错，让他上来改', result: '他上去改完，回座时难得没毒舌。班里那股劲儿被带起来了，后半节课提问的人多了。', effect: { classGrades: +3, cohesion: +2, insightExp: +1 } },
+    { text: '说"好问题，下节课一起讨论"，先按原计划讲', result: '他撇撇嘴坐下，没再反驳。讨论留到下节，劲散了一半。', effect: { classGrades: +1, insightExp: 0 } },
+    { text: '坚持答案，让他下课再来', result: '他当堂没再说话，下课也没来。第二天他的作业开头写着"此题有误"，给你留了张纸条。', effect: { classGrades: -1, cohesion: -2 } }
+  ]
+},
+
+{
+  id: 'event_23',
+  topics: ['自习纪律', '班级管理', '默契'],
+  moodHint: 'negative',
+  title: '自习那点动静',
+  description: '—— 教室 · 晚自习 ——\n你站后门听了十分钟。自习纪律这周肉眼可见地松——不是谁带头闹，是大家默契地压低了声音各聊各的。值日的苏晚晴敲了两回桌子，没人真当回事。她回到座位，把值日牌转了个面。',
+  requiredAction: ['class_meeting'],
+  involvedStudents: [3],
+  choices: [
+    { text: '不动声色站到讲台边，不开口', result: '你一出现，声音自己收了。苏晚晴抬头看了你一眼，把值日牌又转了回来。', effect: { obedience: +3, cohesion: +1, management: +2 } },
+    { text: '找苏晚晴单独聊，问她要不要换换值日方式', result: '她想了想说"我再试试"。纪律稳了两天，第三天又滑回去。', effect: { management: +1, studentMental: 0 } },
+    { text: '推门进去拍桌子"都给我安静"', result: '教室瞬间鸦雀无声。苏晚晴低下了头，值日牌再没拿起来过。', effect: { obedience: +4, cohesion: -3, studentMental: -2 } }
+  ]
+},
+
+
+{
+  id: 'event_24',
+  topics: ['宿舍生活', '想家', '住校适应'],
+  moodHint: 'negative',
+  title: '熄灯后的五楼',
+  description: '—— 女生宿舍 · 熄灯查寝 ——\n熄灯查寝，只有刘诗雨的床沿还亮着边。她坐在黑暗里，手机扣在腿上，见你来一缩。"老师，我马上睡。"枕头上一片洇湿的深色。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [9],
+  choices: [
+    { text: '在她床边坐一会儿，让她给家里打完这个电话再睡', result: '你点头。她蜷在楼道角打了三分钟，声音越压越低，最后是"妈，我去睡了"。回来说了声晚安。第二天眼睛有点肿，但能笑了。', effect: { studentMental: +3, insightExp: +2, obedience: -1 } },
+    { text: '按规矩提醒她睡觉，让寝室长多留意', result: '她乖乖收起手机躺下。寝室长后来跟你说，她翻了很久的身。上课没出错，只是目光偶尔停在窗户上。', effect: { obedience: +1, studentMental: -1 } },
+    { text: '没收手机，"住校就要学独立"', result: '她不哭也不闹，把手机递过来，人站着没动。那晚她一句话没说。同寝的人说，她对着墙坐到很晚。', effect: { obedience: +2, studentMental: -3, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_25',
+  topics: ['作业', '参考答案', '学习真实性'],
+  moodHint: 'neutral',
+  title: '完美的作业',
+  description: '—— 办公室 · 批改作业 ——\n王博文的作业批起来最舒服：字迹工整，步骤齐全。可多翻几页，他好几道题的过程和你刚收进柜子的参考答案一字不差。连错别字都照抄了。',
+  requiredAction: ['correct_homework', 'talk'],
+  involvedStudents: [8],
+  choices: [
+    { text: '私下把作业还他，请他用自己思路重做一道', result: '他站在办公桌边做了十分钟，错两处。你圈出来，说这才是真的。他盯着红圈看了会儿，说"老师，我下次自己试试"。', effect: { insightExp: +3, classGrades: +1, cohesion: +1 } },
+    { text: '只批一句"试着自己写"，不深究', result: '下次作业依旧工整，答案的错字不再抄了，可难题空着。你不知道这算不算进步。', effect: { insightExp: +1, studentMental: -1 } },
+    { text: '当众敲桌子，"有人是在搬运答案"', result: '班里静了一瞬，他头埋得快贴到胸口。从那以后作业开始迟交，有时干脆不交。你不知道他卡在哪了。', effect: { obedience: +1, studentMental: -3, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_26',
+  topics: ['早恋苗头', '青春期情感'],
+  moodHint: 'neutral',
+  title: '车棚放学',
+  description: '—— 车棚 · 放学 ——\n你下楼，看见苏晚晴在车棚边和隔壁班一个男生说话，中间隔着两辆自行车。她抱着卷子，说着什么，忽然笑了一下，又很快收住。男生走了，她又站了两秒才开锁。',
+  requiredAction: ['observe'],
+  involvedStudents: [3],
+  choices: [
+    { text: '装作没看见走过，第二天只照常聊班务', result: '第二天你顺口问隔壁班值周的事，她答得自然。卷子照时送到。这页纸轻轻翻了过去。', effect: { studentMental: +2, insightExp: +2 } },
+    { text: '随口问一句"隔壁班那男生，你们认识？"', result: '她抱卷子的手紧了紧，"借过资料而已"。你没再追问。后来她绕开了隔壁班走廊，自习却多走了几次神。', effect: { insightExp: +1, studentMental: -1 } },
+    { text: '当场讲一遍"交往的分寸"', result: '她低头听完，"老师，我知道了"。之后一周班务滴水不漏，只是笑没了。那个男生路过你们班窗口两次，都被你请走了。', effect: { obedience: +2, studentMental: -3, cohesion: -1 } }
+  ]
+},
+
+{
+  id: 'event_27',
+  topics: ['情绪波动', '完美主义', '考试焦虑'],
+  moodHint: 'negative',
+  title: '橡皮擦破的洞',
+  description: '—— 教室 · 随堂测 ——\n林墨白的笔停在选择题第三道。她把原答案擦掉重写，又擦，纸面越擦越薄，终于"刺啦"破了个洞。她盯着那个洞，五分钟没再落笔。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [1],
+  choices: [
+    { text: '走过去，用手掌盖住那个洞，"先跳过，做后面的"', result: '她抬头看你，眼圈红着但没有泪，点头。后半张卷子开始动笔。下课她主动过来，"老师，那道题，我回头补上"。声音轻，但稳。', effect: { studentMental: +3, insightExp: +2 } },
+    { text: '不动声色递给她一张新答题卡', result: '她接过去，"谢谢老师"。前半张重写，字迹稳。后半张没交，说今晚补。问题没解决，只是往后挪了挪。', effect: { studentMental: +1, insightExp: +1 } },
+    { text: '照常收卷，说"不会就别硬耗"', result: '她交了卷，那道题空着。第二天作业依旧完美，桌上多三张新练习卷。你想说点什么，没找到开口的位置。', effect: { studentMental: -2, classGrades: +1 } }
+  ]
+},
+
+{
+  id: 'event_28',
+  topics: ['集体照', '班级事务', '归属感'],
+  moodHint: 'neutral',
+  title: '少一个人的合影',
+  description: '—— 操场 · 拍集体照 ——\n学校拍报名用的班级合影。摄影师架好架子，何梦瑶站在队伍最边上，镜头一举，她往后退了一步。摄影师停了两次，全班都在等，有人小声嘀咕。',
+  requiredAction: ['observe', 'talk'],
+  involvedStudents: [11],
+  choices: [
+    { text: '让全班先散开休息，单独陪她到一边说话', result: '你说不拍也行，单独补一张也行。她看了两眼架子，"我拍吧"。照片里她站在后排，笑得淡，但人在里面。', effect: { cohesion: +3, studentMental: +2, insightExp: +1 } },
+    { text: '打圆场"大家配合一下，快点拍完"，直接拍', result: '她进了画面，眼睛没看镜头。照片洗出来，全班都在笑，只有她像隔着什么。发照片时，她把自己那张压进了包底。', effect: { cohesion: +1, studentMental: -2 } },
+    { text: '不耐烦地说"别耽误大家时间"', result: '她归队拍了。此后班级活动她都自己往后退，也没人喊她。照片洗出来，只有她那一张，表情是空的。', effect: { cohesion: -2, studentMental: -3 } }
+  ]
+},
+
+{
+  id: 'event_29',
+  topics: ['学习方法', '错题本', '无效努力'],
+  moodHint: 'neutral',
+  title: '三本错题本',
+  description: '—— 教室 · 课间 ——\n赵一鸣桌上摞着三本厚厚的错题本，错题全抄，有的用双色笔。可这周小测，四道题和本子上的原题一模一样。你翻本子，那几页页角还是新的，没有复习痕迹。',
+  requiredAction: ['correct_homework', 'talk'],
+  involvedStudents: [6],
+  choices: [
+    { text: '坐到他旁边，挑一道错题，请他讲给你听', result: '他讲到一半卡住，说不下去。你说，讲得出来才是真的会。从那以后本子薄了，开始盖住答案重做。这周小测，那四道题他对了一道。', effect: { classGrades: +2, studentMental: +2, insightExp: +1 } },
+    { text: '给他一套错题本方法，让他自己试', result: '他把方法如获至宝抄进错题本。你发现，他连方法本身也抄了。努力还是努力，方向还是不清。', effect: { insightExp: +1, studentMental: -1 } },
+    { text: '"抄这么整齐，怎么题还是不会"', result: '他捏着本子愣住，耳朵通红。那天晚自习他的台灯熄得最早，本子合着。班长说，他当晚一个字没写。', effect: { studentMental: -3, classGrades: -1 } }
+  ]
+},
+
+{
+  id: 'event_30',
+  topics: ['科任教师', '课堂冲突', '师生关系'],
+  moodHint: 'negative',
+  title: '被请出教室',
+  description: '—— 办公室走廊 · 第二节课 ——\n语文老师把张昊天推进办公室，"你来教他"。他站在门口低头不进来。门里留着语文老师的声音，"你问他，学这个有什么用"。他抿着嘴不吭声。',
+  requiredAction: ['talk'],
+  involvedStudents: [10],
+  choices: [
+    { text: '先让他去洗把脸，再问"怎么回事"，不提态度', result: '他半天说，"我就说了句有什么用"。你说有没有用可以谈，语气不行。他沉默一会儿，"行"。你带他回去道歉，他没说话，鞠了个躬。语文老师摆手让他回座位。', effect: { studentMental: +2, cohesion: +1, insightExp: +2 } },
+    { text: '先让他给语文老师道歉，道理回头再讲', result: '他盯了你两秒，走过去，声音很低，"老师，我错了"。语文老师脸色缓下来。可回教室后，他把语文作业压到最底下。事压住了，没解开。', effect: { obedience: +2, studentMental: -1 } },
+    { text: '顺着语文老师的火气压他，"现在就去道歉"', result: '他抬眼看你，眼神比话冷。"行。"说完转身就走。语文老师回头说自己也在气头上。你这才发现，刚才是你们俩在一起对付一个学生。', effect: { obedience: +1, studentMental: -3, cohesion: -2 } }
+  ]
+}
 ];
 
 // 早读看班专属事件池（observe 操作后 20% 概率 roll，先于常规事件判定）
@@ -1155,6 +1381,8 @@ export const negativeEvents = [
       },
     ],
   },
+
+
 ];
 
 export default { randomEvents, negativeEvents, earlyReadEvents, eveningStudyEvents };
