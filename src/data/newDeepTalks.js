@@ -50,7 +50,7 @@ export const newDeepTalks = {
           },
           {
             text: '你上周把王博文的名字念成了刘诗雨',
-            next: 2,
+            next: 3,
             effect: { trust: { 3: 1 }, studentMental: -1 },
             flag: 'pointed_mistake',
           },
@@ -65,13 +65,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你黑眼圈快到下巴了',
-            next: 3,
+            next: 4,
             effect: { trust: { 3: 2 } },
             flag: 'physical_sign',
           },
           {
             text: '你收作业本的时候少收了一组，自己没发现',
-            next: 3,
+            next: 5,
             effect: { trust: { 3: 1 }, studentMental: -1 },
             flag: 'detail_sign',
           },
@@ -85,13 +85,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '家长会材料我让副班长帮你分担',
-            next: 3,
+            next: 6,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'offered_help',
           },
           {
             text: '你一个人扛了多久了？',
-            next: 4,
+            next: 8,
             effect: { trust: { 3: 2 } },
             flag: 'asked_duration',
           },
@@ -105,13 +105,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '我不是来批评你的',
-            next: 3,
+            next: 7,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'softened',
           },
           {
             text: '你从什么时候开始失眠的？',
-            next: 4,
+            next: 9,
             effect: { trust: { 3: 2 } },
             flag: 'asked_sleep',
           },
@@ -127,13 +127,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你从什么时候开始觉得撑不住了？',
-            next: 4,
+            next: 8,
             effect: { trust: { 3: 2 } },
             flag: 'asked_duration',
           },
           {
             text: '班长不是你一个人的事',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'reframed_role',
           },
@@ -146,13 +146,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不需要每件事都做到完美',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 3 }, studentMental: 3 },
             flag: 'reframed_role',
           },
           {
             text: '你是从什么时候开始一个人扛所有的？',
-            next: 4,
+            next: 8,
             effect: { trust: { 3: 2 } },
             flag: 'asked_duration',
           },
@@ -166,13 +166,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '让副班长分担不是因为你不行，是因为本来就该这样',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'reframed_role',
           },
           {
             text: '你一个人扛了多久了？',
-            next: 4,
+            next: 8,
             effect: { trust: { 3: 2 } },
             flag: 'asked_duration',
           },
@@ -186,13 +186,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '慢慢说，不急',
-            next: 4,
+            next: 8,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'asked_duration',
           },
           {
             text: '你可以不当那个什么都搞定的班长',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 3 }, studentMental: 3 },
             flag: 'reframed_role',
           },
@@ -207,13 +207,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你怕的不是考试，是让别人失望',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 4 }, studentMental: 3 },
             flag: 'named_fear',
           },
           {
             text: '如果你不是班长了呢？',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 2 }, studentMental: 1 },
             flag: 'hypothetical',
           },
@@ -226,13 +226,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你知道这不是正常的状态吧？',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 3 }, studentMental: 2 },
             flag: 'gentle_reality',
           },
           {
             text: '从今天开始，睡前不许列清单',
-            next: 5,
+            next: 10,
             effect: { trust: { 3: 2 }, studentMental: 1 },
             flag: 'practical_rule',
           },
@@ -246,21 +246,21 @@ export const newDeepTalks = {
         options: [
           {
             text: '你是苏晚晴。班长只是你做的一件事，不是你这个人',
-            next: 6,
+            next: 11,
             effect: { trust: { 3: 5 }, studentMental: 4 },
             flag: 'named_identity',
             setFlag: 'found_self',
           },
           {
             text: '你可以是考了第八名的苏晚晴，也可以是考了第三十名的苏晚晴',
-            next: 6,
+            next: 11,
             effect: { trust: { 3: 4 }, studentMental: 3 },
             flag: 'reframed_grades',
             setFlag: 'allowed_imperfect',
           },
           {
             text: '这个问题不该问我，该问你自己',
-            next: 6,
+            next: 11,
             effect: { trust: { 3: 1 }, studentMental: -1 },
             flag: 'bounced_back',
           },
@@ -321,13 +321,13 @@ export const newDeepTalks = {
           },
           {
             text: '你妈催你出国，你怎么想？',
-            next: 1,
+            next: 2,
             effect: { trust: { 7: 2 } },
             flag: 'indirect_question',
           },
           {
             text: '我不该偷听，但你情绪不太好，我有点担心',
-            next: 2,
+            next: 3,
             effect: { trust: { 7: 2 }, studentMental: 1 },
             flag: 'expressed_concern',
           },
@@ -341,13 +341,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '为什么不想？',
-            next: 3,
+            next: 4,
             effect: { trust: { 7: 2 } },
             flag: 'asked_why',
           },
           {
             text: '你爸妈知道吗？',
-            next: 3,
+            next: 5,
             effect: { trust: { 7: 1 } },
             flag: 'asked_parents',
           },
@@ -360,13 +360,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你这么说，说明你有想法',
-            next: 3,
+            next: 6,
             effect: { trust: { 7: 3 } },
             flag: 'pressed_gently',
           },
           {
             text: '签证在办不代表定了，你还有时间想',
-            next: 3,
+            next: 7,
             effect: { trust: { 7: 2 } },
             flag: 'gave_space',
           },
@@ -381,13 +381,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '跟我说说为什么',
-            next: 3,
+            next: 4,
             effect: { trust: { 7: 3 }, studentMental: 1 },
             flag: 'asked_why',
           },
           {
             text: '你家里是不是出了什么事？',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 2 } },
             flag: 'asked_family',
           },
@@ -402,13 +402,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你觉得他们是在逃避，不是在为你打算',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 4 }, studentMental: 2 },
             flag: 'named_truth',
           },
           {
             text: '你不想走，是因为不想让这个家散了',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 3 }, studentMental: 3 },
             flag: 'understood_fear',
           },
@@ -422,13 +422,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '这不是你的错',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 3 }, studentMental: 2 },
             flag: 'absolved_guilt',
           },
           {
             text: '你跟他们说过你不想走吗？',
-            next: 5,
+            next: 9,
             effect: { trust: { 7: 2 } },
             flag: 'asked_communication',
           },
@@ -442,13 +442,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你爸不管是什么意思？',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 2 } },
             flag: 'asked_father',
           },
           {
             text: '你不想走的原因，只有这些吗？',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 3 }, studentMental: 1 },
             flag: 'asked_deeper',
           },
@@ -462,13 +462,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '想听',
-            next: 3,
+            next: 4,
             effect: { trust: { 7: 3 } },
             flag: 'asked_why',
           },
           {
             text: '你说多少都行',
-            next: 4,
+            next: 8,
             effect: { trust: { 7: 2 }, studentMental: 1 },
             flag: 'asked_family',
           },
@@ -482,19 +482,19 @@ export const newDeepTalks = {
         options: [
           {
             text: '你妈把她自己的问题压在了你身上',
-            next: 5,
+            next: 9,
             effect: { trust: { 7: 4 }, studentMental: 3 },
             flag: 'named_burden',
           },
           {
             text: '你有没有想过，出国对你自己来说也许是条路？',
-            next: 5,
+            next: 9,
             effect: { trust: { 7: 1 }, studentMental: -1 },
             flag: 'alternative_view',
           },
           {
             text: '这件事，你需要有人帮你跟家里谈',
-            next: 5,
+            next: 9,
             effect: { trust: { 7: 3 }, studentMental: 2 },
             flag: 'offered_mediation',
           },
@@ -508,20 +508,20 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不能用自己的未来去维系他们的婚姻',
-            next: 6,
+            next: 10,
             effect: { trust: { 7: 4 }, studentMental: 3 },
             flag: 'separated_roles',
             setFlag: 'understood_family',
           },
           {
             text: '你留守也改变不了他们',
-            next: 6,
+            next: 10,
             effect: { trust: { 7: -1 } },
             flag: 'hard_truth',
           },
           {
             text: '这个选择不该现在做——先高考，高考完再说',
-            next: 6,
+            next: 10,
             effect: { trust: { 7: 2 }, studentMental: 2 },
             flag: 'deferred_decision',
             setFlag: 'deferred',
@@ -604,13 +604,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你怎么会这么想？',
-            next: 4,
+            next: 5,
             effect: { trust: { 8: 3 }, studentMental: 1 },
             flag: 'asked_why',
           },
           {
             text: '你今天能说出这句话，说明你有存在感',
-            next: 4,
+            next: 10,
             effect: { trust: { 8: 4 }, studentMental: 2 },
             flag: 'reframed',
           },
@@ -625,7 +625,7 @@ export const newDeepTalks = {
         options: [
           {
             text: '等一下——坐下，我还有话说',
-            next: 3,
+            next: 4,
             effect: { trust: { 8: 3 }, studentMental: 1 },
             flag: 'called_back',
           },
@@ -646,13 +646,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你怕说错？',
-            next: 4,
+            next: 7,
             effect: { trust: { 8: 2 } },
             flag: 'asked_fear',
           },
           {
             text: '你觉得就算说了也没人在意？',
-            next: 4,
+            next: 8,
             effect: { trust: { 8: 4 }, studentMental: 2 },
             flag: 'named_invisibility',
           },
@@ -665,13 +665,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你作业做得很好，选做题都写了',
-            next: 4,
+            next: 9,
             effect: { trust: { 8: 4 }, studentMental: 3 },
             flag: 'praised_work',
           },
           {
             text: '你知道自己为什么会写错名字吗？',
-            next: 4,
+            next: 6,
             effect: { trust: { 8: 2 } },
             flag: 'asked_why',
           },
@@ -685,19 +685,19 @@ export const newDeepTalks = {
         options: [
           {
             text: '我听到了。你现在说的每个字我都听到了',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 5 }, studentMental: 4 },
             flag: 'affirmed_existence',
           },
           {
             text: '你觉得苏晚晴为什么能被注意到？',
-            next: 5,
+            next: 6,
             effect: { trust: { 8: 2 } },
             flag: 'asked_about_squ',
           },
           {
             text: '你有没有试过主动跟别人说？',
-            next: 5,
+            next: 7,
             effect: { trust: { 8: 1 } },
             flag: 'asked_initiative',
           },
@@ -712,13 +712,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你看桌子不是因为你不敢，是因为你习惯了不被回应',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 4 }, studentMental: 2 },
             flag: 'named_pattern',
           },
           {
             text: '你想成为苏晚晴那样的人？',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 2 } },
             flag: 'asked aspiration',
           },
@@ -732,13 +732,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不说话，别人确实记不住你——但不是因为你不行',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 4 }, studentMental: 2 },
             flag: 'gentle_truth',
           },
           {
             text: '你上次月考物理选择题全对，我记得',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 5 }, studentMental: 3 },
             flag: 'remembered_detail',
           },
@@ -752,13 +752,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '因为我一直在看你，只是你不知道',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 5 }, studentMental: 4 },
             flag: 'affirmed_existence',
           },
           {
             text: '你的存在感不需要别人给，需要你自己给',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 3 }, studentMental: 2 },
             flag: 'empowered',
           },
@@ -772,13 +772,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不缺能力，缺的是让别人看到你',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 4 }, studentMental: 3 },
             flag: 'empowered',
           },
           {
             text: '下周物理课，我要点你回答问题——你准备好了就说',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 3 }, studentMental: 2 },
             flag: 'arranged_participation',
           },
@@ -792,13 +792,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不是透明人，只是安静。安静不是缺点',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 4 }, studentMental: 3 },
             flag: 'affirmed_quiet',
           },
           {
             text: '你崇拜苏晚晴不是想成为她，是想有人像她那样被看见',
-            next: 5,
+            next: 11,
             effect: { trust: { 8: 5 }, studentMental: 3 },
             flag: 'named_truth',
           },
@@ -812,14 +812,14 @@ export const newDeepTalks = {
         options: [
           {
             text: '这是我第一次听你说你"喜欢"什么',
-            next: 6,
+            next: 12,
             effect: { trust: { 8: 5 }, studentMental: 4 },
             flag: 'first_voice',
             setFlag: 'found_voice',
           },
           {
             text: '那你以后物理课，能不能试着举手？',
-            next: 6,
+            next: 12,
             effect: { trust: { 8: 3 }, studentMental: 2 },
             flag: 'small_step',
             setFlag: 'first_opinion',
@@ -881,13 +881,13 @@ export const newDeepTalks = {
           },
           {
             text: '宿舍不能养宠物，这个规矩你知道——但我想先听你说说',
-            next: 1,
+            next: 2,
             effect: { trust: { 9: 2 } },
             flag: 'rule_then_listen',
           },
           {
             text: '你养了多久了？',
-            next: 2,
+            next: 3,
             effect: { trust: { 9: 1 } },
             flag: 'asked_duration',
           },
@@ -902,13 +902,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你妈买给你的？那她知道你带到学校了？',
-            next: 3,
+            next: 7,
             effect: { trust: { 9: 2 } },
             flag: 'asked_mother',
           },
           {
             text: '你带它来学校，是因为一个人睡不踏实？',
-            next: 3,
+            next: 4,
             effect: { trust: { 9: 4 }, studentMental: 2 },
             flag: 'named_anxiety',
           },
@@ -922,13 +922,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你为什么睡不着？',
-            next: 3,
+            next: 5,
             effect: { trust: { 9: 3 }, studentMental: 1 },
             flag: 'asked_sleep',
           },
           {
             text: '你以前在家也是这样吗？需要什么声音才能睡？',
-            next: 3,
+            next: 6,
             effect: { trust: { 9: 3 }, studentMental: 2 },
             flag: 'asked_pattern',
           },
@@ -943,13 +943,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '我不是要没收它——我想知道你为什么需要它',
-            next: 3,
+            next: 4,
             effect: { trust: { 9: 4 }, studentMental: 2 },
             flag: 'named_anxiety',
           },
           {
             text: '你在家也是这样吗？需要东西陪着才能睡？',
-            next: 3,
+            next: 6,
             effect: { trust: { 9: 3 }, studentMental: 1 },
             flag: 'asked_pattern',
           },
@@ -964,13 +964,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '这不是丢人的事——很多人第一次离家都会这样',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 4 }, studentMental: 3 },
             flag: 'normalized',
           },
           {
             text: '团子跑轮的声音，替代了你妈陪你的感觉',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 5 }, studentMental: 2 },
             flag: 'named_function',
           },
@@ -984,13 +984,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你知道这是焦虑，对吗？',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 3 }, studentMental: 1 },
             flag: 'named_anxiety',
           },
           {
             text: '团子不只是仓鼠——它是你给自己找的"妈妈"',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 5 }, studentMental: 3 },
             flag: 'named_function',
           },
@@ -1004,13 +1004,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你怕的不是黑，是身边没有让你安心的人',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 5 }, studentMental: 3 },
             flag: 'named_root',
           },
           {
             text: '你妈知道你这样吗？',
-            next: 4,
+            next: 7,
             effect: { trust: { 9: 2 } },
             flag: 'asked_mother',
           },
@@ -1024,13 +1024,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你觉得告诉她，她会怎么办？',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 2 } },
             flag: 'explored_mother',
           },
           {
             text: '你妈如果知道你晚上喘不上气，她会比知道你养仓鼠更担心',
-            next: 4,
+            next: 8,
             effect: { trust: { 9: 4 }, studentMental: 2 },
             flag: 'reframed_severity',
           },
@@ -1043,19 +1043,19 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不是没用，你只是从来没离开过家——这不怪你',
-            next: 5,
+            next: 9,
             effect: { trust: { 9: 5 }, studentMental: 4 },
             flag: 'absolved_self',
           },
           {
             text: '高三了确实要学会自己面对——但不是今天，也不是一个人',
-            next: 5,
+            next: 9,
             effect: { trust: { 9: 3 }, studentMental: 2 },
             flag: 'gradual_approach',
           },
           {
             text: '你觉得"丢人"比"难受"更重要吗？',
-            next: 5,
+            next: 9,
             effect: { trust: { 9: 4 }, studentMental: 2 },
             flag: 'challenged_shame',
           },
@@ -1069,21 +1069,21 @@ export const newDeepTalks = {
         options: [
           {
             text: '团子先放我这儿养着，你每天来看它——但你要开始学着自己睡',
-            next: 6,
+            next: 10,
             effect: { trust: { 9: 5 }, studentMental: 3 },
             flag: 'compromise',
             setFlag: 'kept_hamster',
           },
           {
             text: '周末带回家，让妈妈帮你养。你跟她聊聊',
-            next: 6,
+            next: 10,
             effect: { trust: { 9: 3 }, studentMental: 2 },
             flag: 'sent_home',
             setFlag: 'understood_anxiety',
           },
           {
             text: '你自己决定——但不管怎么决定，我都帮你',
-            next: 6,
+            next: 10,
             effect: { trust: { 9: 4 }, studentMental: 3 },
             flag: 'autonomy',
             setFlag: 'found_courage',
@@ -1145,13 +1145,13 @@ export const newDeepTalks = {
           },
           {
             text: '你不想回宿舍？',
-            next: 2,
+            next: 3,
             effect: { trust: { 12: 2 } },
             flag: 'asked_dorm',
           },
           {
             text: '别笑了，跟我说实话',
-            next: 1,
+            next: 2,
             effect: { trust: { 12: 2 }, studentMental: -1 },
             flag: 'direct_stop',
           },
@@ -1172,7 +1172,7 @@ export const newDeepTalks = {
           },
           {
             text: '不想回宿舍，也不想回家？',
-            next: 3,
+            next: 12,
             effect: { trust: { 12: 3 }, studentMental: 1 },
             flag: 'asked_home',
           },
@@ -1186,13 +1186,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '因为我今天看到的孙浩宇，跟平时不一样',
-            next: 3,
+            next: 8,
             effect: { trust: { 12: 4 }, studentMental: 2 },
             flag: 'named_contrast',
           },
           {
             text: '你不用一直笑给我看',
-            next: 3,
+            next: 9,
             effect: { trust: { 12: 3 }, studentMental: 1 },
             flag: 'permission_drop',
           },
@@ -1207,13 +1207,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你的室友呢？',
-            next: 3,
+            next: 10,
             effect: { trust: { 12: 1 } },
             flag: 'asked_roommates',
           },
           {
             text: '你平时不是跟谁都能聊？怎么回去反而一个人了',
-            next: 3,
+            next: 11,
             effect: { trust: { 12: 3 }, studentMental: 1 },
             flag: 'named_gap',
           },
@@ -1227,19 +1227,19 @@ export const newDeepTalks = {
         options: [
           {
             text: '你觉得不讲笑话的孙浩宇不值得被注意？',
-            next: 4,
+            next: 5,
             effect: { trust: { 12: 4 }, studentMental: 2 },
             flag: 'named_worth',
           },
           {
             text: '你从什么时候开始觉得必须搞笑才有人理你？',
-            next: 4,
+            next: 6,
             effect: { trust: { 12: 3 } },
             flag: 'asked_origin',
           },
           {
             text: '你今天不搞笑，我不是也在这跟你说话吗？',
-            next: 4,
+            next: 7,
             effect: { trust: { 12: 5 }, studentMental: 3 },
             flag: 'counter_evidence',
           },
@@ -1254,13 +1254,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你学会了用笑话换关注，但那不是你全部的价值',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 4 }, studentMental: 3 },
             flag: 'reframed_value',
           },
           {
             text: '你现在还需要用笑话换吗？',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 3 }, studentMental: 1 },
             flag: 'asked_current',
           },
@@ -1274,13 +1274,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你把"被记住"和"被喜欢"搞混了',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 4 }, studentMental: 2 },
             flag: 'distinguished',
           },
           {
             text: '你爸妈不是不在乎你，是顾不上',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 2 }, studentMental: 1 },
             flag: 'reframed_parents',
           },
@@ -1294,13 +1294,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '不全是。你这个人挺有意思的——不是你讲的笑话，是你',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 5 }, studentMental: 4 },
             flag: 'affirmed_person',
           },
           {
             text: '你不需要搞笑，我也会跟你说话',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 4 }, studentMental: 3 },
             flag: 'unconditional',
           },
@@ -1314,7 +1314,7 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不用在我面前维持人设',
-            next: 4,
+            next: 9,
             effect: { trust: { 12: 4 }, studentMental: 2 },
             flag: 'permission_drop',
           },
@@ -1334,13 +1334,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你不搞笑的时候，也挺有意思的',
-            next: 5,
+            next: 13,
             effect: { trust: { 12: 5 }, studentMental: 4 },
             flag: 'affirmed_person',
           },
           {
             text: '你从小就是靠搞笑换关注的吗？',
-            next: 4,
+            next: 6,
             effect: { trust: { 12: 3 } },
             flag: 'asked_origin',
           },
@@ -1380,7 +1380,7 @@ export const newDeepTalks = {
           },
           {
             text: '你从什么时候开始觉得搞笑是必须的？',
-            next: 4,
+            next: 6,
             effect: { trust: { 12: 3 } },
             flag: 'asked_origin',
           },
@@ -1394,13 +1394,13 @@ export const newDeepTalks = {
         options: [
           {
             text: '你在学校搞笑，是因为家里没人笑给你看',
-            next: 4,
+            next: 13,
             effect: { trust: { 12: 5 }, studentMental: 3 },
             flag: 'named_root',
           },
           {
             text: '你爸妈知道你这样想吗？',
-            next: 4,
+            next: 13,
             effect: { trust: { 12: 2 } },
             flag: 'asked_parents',
           },
@@ -1414,21 +1414,21 @@ export const newDeepTalks = {
         options: [
           {
             text: '真正在乎你的人，不在乎你搞不搞笑',
-            next: 6,
+            next: 14,
             effect: { trust: { 12: 5 }, studentMental: 4 },
             flag: 'core_truth',
             setFlag: 'seen_without_mask',
           },
           {
             text: '你可以搞笑，但不能只会搞笑——你还有别的',
-            next: 6,
+            next: 14,
             effect: { trust: { 12: 4 }, studentMental: 3 },
             flag: 'expanded_identity',
             setFlag: 'dropped_guard',
           },
           {
             text: '你先试试——明天一天不搞笑，看看会怎样',
-            next: 6,
+            next: 14,
             effect: { trust: { 12: 2 }, studentMental: 1 },
             flag: 'experiment',
           },
