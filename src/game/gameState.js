@@ -718,6 +718,28 @@ function _autoResolveEmergency(state, event) {
     });
   }
 
+  // studentMentalMap：定向心态，只影响指定学生（个人线专用，避免全班心态漂移）
+  if (effect.studentMentalMap) {
+    const deltas = effect.studentMentalMap;
+    s.students = s.students.map((st) => {
+      const d = deltas[st.id];
+      if (d === undefined) return st;
+      return { ...st, stats: { ...st.stats, mental: _clamp((st.stats.mental || 50) + d, 0, 100) } };
+    });
+  }
+
+  // studentObedience：服从度变化，作用于 involvedStudents，空数组=全班
+  // （与 handleEventChoice 中的 studentObedience 语义一致）
+  if (effect.studentObedience) {
+    const involvedIds = event.involvedStudents || [];
+    const applyAll = involvedIds.length === 0;
+    const involvedSet = new Set(involvedIds);
+    s.students = s.students.map((st) => {
+      if (!applyAll && !involvedSet.has(st.id)) return st;
+      return { ...st, stats: { ...st.stats, obedience: _clamp((st.stats.obedience || 50) + effect.studentObedience, 0, 100) } };
+    });
+  }
+
   // studentsApply：全班心理/成绩/服从变化
   if (effect.studentsApply) {
     s.students = s.students.map((st) => {
@@ -729,15 +751,37 @@ function _autoResolveEmergency(state, event) {
     });
   }
 
-  // trust / trustMap：特定学生信任度
-  const trustDelta = effect.trust || effect.trustMap;
-  if (trustDelta) {
+  // trust / trustMap：特定学生信任度（上限按学生性格 getTrustMax，与 handleEventChoice 口径一致）
+  if (effect.trust) {
     const tm = { ...s.trustMap };
-    Object.keys(trustDelta).forEach((sid) => {
+    Object.keys(effect.trust).forEach((sid) => {
       const id = parseInt(sid);
-      tm[id] = _clamp((tm[id] || 0) + trustDelta[sid], 0, 100);
+      const maxTrust = getTrustMax(id);
+      tm[id] = _clamp((tm[id] || 0) + effect.trust[sid], 0, maxTrust);
     });
     s.trustMap = tm;
+  }
+  if (effect.trustMap) {
+    const tm = { ...s.trustMap };
+    Object.keys(effect.trustMap).forEach((sid) => {
+      const id = parseInt(sid);
+      const maxTrust = getTrustMax(id);
+      tm[id] = _clamp((tm[id] || 0) + effect.trustMap[sid], 0, maxTrust);
+    });
+    s.trustMap = tm;
+  }
+
+  // trustInvolved：信任度变化应用于所有 involvedStudents（上限按学生性格）
+  if (effect.trustInvolved) {
+    const involvedIds = event.involvedStudents || [];
+    if (involvedIds.length > 0) {
+      const tm = { ...s.trustMap };
+      involvedIds.forEach((sid) => {
+        const maxTrust = getTrustMax(sid);
+        tm[sid] = _clamp((tm[sid] || 0) + effect.trustInvolved, 0, maxTrust);
+      });
+      s.trustMap = tm;
+    }
   }
 
   // 经验值
@@ -767,6 +811,15 @@ function _autoResolveEmergency(state, event) {
   // 深度对话发现：记录学生秘密（供谈心深度话题注入）
   if (effect.discoverSecret) {
     _applyDiscoverSecret(s, effect);
+  }
+
+  // 链式事件：创建/延续/结束（与 handleEventChoice 同构，防未来 autoResolve 事件使用）
+  if (effect.setChain) {
+    const newChain = createChainState(s, effect.setChain);
+    s.chainStates = [...(s.chainStates || []), newChain];
+  }
+  if (effect.continueChain || effect.endChain) {
+    s.chainStates = applyChainChoice(s, effect);
   }
 
   // 余波
@@ -988,7 +1041,10 @@ const AFTER_GAOKAO_EVENT = {
 
 export default {
   // 初始状态
-  getInitialState() {
+  // opts.skipNewGameHooks: true 时跳过开局钩子（wirePickAtNewGame）。
+  // 仅限 loadGame 字段兜底使用——读档不应触发"新开局"副作用
+  // （跨局 totalGames+1、lastPlayedMap 覆盖、重抽一套无关的主要学生）
+  getInitialState(opts = {}) {
     const state = {
       // 时间系统（周制行动点版）
       weekIndex: 1, // 当前周次（1-40）
@@ -1192,7 +1248,11 @@ export default {
       // 已聊完的深度对话：{ studentId: [secretKey, ...] }
       completedDeepTalks: {},
     };
-    wirePickAtNewGame(state);
+    // 开局钩子：只在真正开新局时执行（App/DevPanel 的 getInitialState() 默认调用），
+    // loadGame 兜底走 skipNewGameHooks 分支，避免读档污染跨局历史
+    if (!opts.skipNewGameHooks) {
+      wirePickAtNewGame(state);
+    }
     return state;
   },
 
@@ -2080,7 +2140,8 @@ export default {
       const tm = { ...newState.trustMap };
       Object.keys(effect.trust).forEach((sid) => {
         const id = parseInt(sid);
-        tm[id] = _clamp((tm[id] || 0) + effect.trust[sid], 0, 100);
+        const maxTrust = getTrustMax(id); // 上限按学生性格，与 handleEventChoice 口径一致
+        tm[id] = _clamp((tm[id] || 0) + effect.trust[sid], 0, maxTrust);
       });
       newState.trustMap = tm;
     }
@@ -5201,7 +5262,9 @@ export default {
     try {
       const save = JSON.parse(data);
       // 用初始状态作为兜底，补齐旧版本存档可能缺失的字段
-      const initial = this.getInitialState();
+      // skipNewGameHooks：读档兜底必须是"纯净" initial——
+      // 不执行抽取系统钩子（否则每次读档 totalGames+1 并重抽主要学生）
+      const initial = this.getInitialState({ skipNewGameHooks: true });
       // 兼容旧存档：如果没有 absoluteDay，根据 day/month 推算
       const savedAbsoluteDay =
         save.absoluteDay ||
@@ -5233,6 +5296,14 @@ export default {
         teachingProgress: { ...initial.teachingProgress, ...(save.teachingProgress || {}) },
         examHistory: save.examHistory || [],
         displayedStoryIds: save.displayedStoryIds || [],
+        // 抽取系统字段：一律以存档为准；早于抽取系统的旧存档缺失时用安全空值兜底
+        // （消费方均有 || [] / || {} 防御，chainGate 对空 mainStudents 兜底放行）
+        // 绝不在读档路径重抽，避免拿到与本局无关的主要学生
+        mainStudents: save.mainStudents || [],
+        roleAnchors: save.roleAnchors || {},
+        pickMeta: save.pickMeta || null,
+        backgroundStudents: save.backgroundStudents || [],
+        notebook: save.notebook || [],
       };
       // 兼容旧存档：如果没有 displayedStoryIds，自动收集 storyLog 中的 ID
       if (merged.displayedStoryIds.length === 0 && save.storyLog && save.storyLog.length > 0) {
