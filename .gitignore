@@ -10,3 +10,6 @@ Thumbs.db
 
 # 涓存椂鏋勫缓浜х墿
 dist_healthcheck_tmp/
+
+# WorkBuddy 会话数据
+.workbuddy/
