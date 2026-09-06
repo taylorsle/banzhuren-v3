@@ -77,6 +77,40 @@ function DevPanel({ gameState, setGameState, onClose }) {
     }
   };
 
+  // 【路线2测试】跳过开场，直接进入第1周可操作状态（看左栏阶段目标卡）
+  const enterPlaying = () => {
+    setGameState(() => {
+      const s = GameState.getInitialState();
+      return { ...s, phase: 'playing', weekIndex: 1, actionPoints: s.maxActionPoints || 14, currentChoices: null, weekChoices: null };
+    });
+    addLog('测试：进入第1周 playing');
+  };
+
+  // 【路线2测试】用纯函数自动推进到下一次考试相位（App 会自动弹出成绩窗，含阶段目标对账）
+  const fastToExam = () => {
+    setGameState((prev) => {
+      let s = prev.phase === 'opening' || !prev.milestone ? GameState.getInitialState() : { ...prev };
+      s.phase = 'playing';
+      let guard = 0;
+      while (guard++ < 600) {
+        if (s.phase === 'exam') break;
+        if (s.phase === 'playing') { s = GameState.advanceWeek(s); continue; }
+        if (s.phase === 'week_narrating' || s.phase === 'narration') {
+          if (s.weekChoices && s.weekChoiceOptions && s.weekChoiceOptions.length) { s = GameState.handleWeekChoice(s, 0); continue; }
+          s = GameState.advanceWeekNarration(s); continue;
+        }
+        if (s.phase === 'event') {
+          const ch = s.currentEvent && s.currentEvent.choices;
+          s = ch && ch.length ? GameState.handleEventChoice(s, 0) : { ...s, phase: 'playing' };
+          continue;
+        }
+        s = { ...s, phase: 'playing' };
+      }
+      addLog(`测试：快进到考试（第${s.weekIndex}周, phase=${s.phase}）`);
+      return s;
+    });
+  };
+
   const stats = [
     { key: 'cohesion', label: '凝聚力' },
     { key: 'classGrades', label: '班级成绩' },
@@ -135,6 +169,12 @@ function DevPanel({ gameState, setGameState, onClose }) {
           </button>
         </div>
         <div style={{ display: 'flex', gap: 4 }}>
+          <button onClick={enterPlaying} style={{ ...btnStyle, color: '#9cdcfe' }}>
+            进教学周
+          </button>
+          <button onClick={fastToExam} style={{ ...btnStyle, color: '#c586c0' }}>
+            一键到考试
+          </button>
           <button onClick={() => advanceWeeks(1)} style={btnStyle}>
             +1周
           </button>

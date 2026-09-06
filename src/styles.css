@@ -2786,3 +2786,65 @@ body::before {
   border: 1px solid rgba(181, 73, 59, 0.2);
   border-radius: 10px;
 }
+
+/* ============================================
+   路线2-D · 大考阶段目标（左栏目标卡 + 考试弹窗对账）
+   ============================================ */
+.milestone-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-medium);
+  border-left: 3px solid var(--accent-gold);
+  border-radius: 8px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  box-shadow: var(--shadow-paper);
+}
+.milestone-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.milestone-title { font-size: 12.5px; font-weight: 700; color: var(--accent-gold); letter-spacing: .5px; }
+.milestone-countdown { font-size: 11px; color: var(--text-faint); white-space: nowrap; }
+.milestone-countdown.urgent { color: var(--accent-red); font-weight: 700; }
+.milestone-goal { margin-bottom: 7px; }
+.milestone-goal:last-child { margin-bottom: 0; }
+.milestone-goal-label { font-size: 11.5px; color: var(--text-main, #3a342b); line-height: 1.35; margin-bottom: 3px; }
+.milestone-goal-track {
+  height: 5px; border-radius: 3px; background: var(--border-light);
+  overflow: hidden; position: relative;
+}
+.milestone-goal-fill {
+  height: 100%; border-radius: 3px;
+  background: var(--accent-blue);
+  transition: width .35s ease;
+}
+.milestone-goal-fill.reached { background: var(--accent-gold); }
+.milestone-goal-num { font-size: 10.5px; color: var(--text-faint); margin-top: 2px; text-align: right; }
+
+.milestone-report {
+  border: 1px solid var(--border-medium);
+  border-radius: 8px;
+  padding: 10px 12px;
+  margin: 12px 0;
+  background: rgba(0,0,0,.02);
+}
+.milestone-report.tone-great { border-left: 4px solid var(--accent-gold); }
+.milestone-report.tone-ok { border-left: 4px solid var(--accent-blue); }
+.milestone-report.tone-warn { border-left: 4px solid var(--accent-red); }
+.milestone-report-head {
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 8px; margin-bottom: 8px; flex-wrap: wrap;
+}
+.milestone-report-score { font-size: 13px; font-weight: 700; }
+.milestone-report-title { font-size: 12px; color: var(--accent-gold); font-weight: 600; }
+.milestone-report-goals { display: flex; flex-direction: column; gap: 4px; }
+.ms-goal-row { display: flex; align-items: baseline; gap: 8px; font-size: 12px; line-height: 1.4; }
+.ms-goal-mark { font-weight: 700; width: 14px; flex: 0 0 14px; text-align: center; }
+.ms-goal-row.done .ms-goal-mark { color: #4f9d54; }
+.ms-goal-row.miss .ms-goal-mark { color: var(--accent-red); }
+.ms-goal-label { flex: 1; color: var(--text-main, #3a342b); }
+.ms-goal-actual { color: var(--text-faint); white-space: nowrap; font-size: 11.5px; }
+.milestone-report-text { font-size: 11.5px; color: var(--text-faint); margin-top: 8px; line-height: 1.5; font-style: italic; }

@@ -30,6 +30,8 @@ import { gateWeekEvent, resolveRoleAnchors } from './chainGate.js';
 import { directWeek, isFragmentMoodCompatible } from './weekDirector.js';
 import { discoveryChainEvents } from '../data/discoveryEvents.js';
 import bgStudentsData from '../data/backgroundStudents.js';
+import { planMilestone, evaluateMilestone } from './milestones.js';
+import { buildBondRipple, rippleNarration } from './relationRipple.js';
 
 // 唯一ID生成器，避免同一毫秒内 Date.now() 重复导致 React key 冲突
 let _idCounter = 0;
@@ -1318,6 +1320,8 @@ export default {
     // loadGame 兜底走 skipNewGameHooks 分支，避免读档污染跨局历史
     if (!opts.skipNewGameHooks) {
       wirePickAtNewGame(state);
+      state.milestoneHistory = [];
+      state.milestone = planMilestone(state, 1);
     }
     return state;
   },
@@ -1527,6 +1531,20 @@ export default {
     const student = newState.students.find((s) => s.id === studentId);
     const sname = student ? student.name : '学生';
     const logEntries = [{ id: _uid('deep_talk_start'), type: 'system', text: `【深度谈心】与${sname}深入聊了聊。` }];
+    // 路线2-D 关系涟漪：本次深谈显著走近该生时，沿班级关系网带动其羁绊同学
+    {
+      const _before = (state.talkState && state.talkState._trustBefore) || 0;
+      const _gain = (newState.trustMap[studentId] || 0) - _before;
+      const _ripple = buildBondRipple(newState, studentId, _gain);
+      if (_ripple.changed) {
+        newState.trustMap = _ripple.trustMap;
+        newState.students = _ripple.students;
+      }
+      if (_gain >= 6) {
+        const _txt = rippleNarration(sname, _ripple);
+        if (_txt) logEntries.push({ id: _uid('bond_ripple'), type: 'system', text: `【关系涟漪】${_txt}` });
+      }
+    }
     if (deepTalk && deepTalk.history) {
       deepTalk.history.forEach((h) => {
         logEntries.push({
@@ -2612,6 +2630,7 @@ export default {
           step: 'opening',
           studentId: studentId,
           opening: getBgOpening(bg, trust),
+          _trustBefore: state.trustMap[studentId] || 0,
         },
       };
     }
@@ -2629,6 +2648,7 @@ export default {
         step: 'opening',
         studentId: studentId,
         opening: opening,
+        _trustBefore: state.trustMap[studentId] || 0,
       },
     };
   },
@@ -3102,6 +3122,20 @@ export default {
       text: `这次谈心让你对${studentName}有了更深的了解。`,
     });
 
+    // 路线2-D 关系涟漪：普通谈心显著走近该生时，沿班级关系网带动其羁绊同学
+    {
+      const _before = (state.talkState && state.talkState._trustBefore) || 0;
+      const _gain = (newState.trustMap[studentId] || 0) - _before;
+      const _ripple = buildBondRipple(newState, studentId, _gain);
+      if (_ripple.changed) {
+        newState.trustMap = _ripple.trustMap;
+        newState.students = _ripple.students;
+      }
+      if (_gain >= 6) {
+        const _txt = rippleNarration(studentName, _ripple);
+        if (_txt) talkLogEntries.push({ id: _uid('bond_ripple'), type: 'system', text: `【关系涟漪】${_txt}` });
+      }
+    }
     newState.storyLog = _trimLog([...newState.storyLog, ...talkLogEntries]);
 
     // 随机触发事件（10%概率，比普通操作低）
@@ -5252,6 +5286,21 @@ export default {
     newState.storyLog = _trimLog([...newState.storyLog, ...logEntries]);
 
     // ===== 约定系统：考试后检查约定是否到期 =====
+    // 路线2-D：考前阶段目标对账 + 为下一考规划新目标
+    if (newState.milestone) {
+      const msVerdict = evaluateMilestone(newState.milestone, results);
+      newState.lastMilestoneResult = msVerdict;
+      newState.milestoneHistory = [...(newState.milestoneHistory || []), msVerdict];
+      newState.storyLog = _trimLog([
+        ...newState.storyLog,
+        {
+          id: _uid('ms_verdict'),
+          type: 'system',
+          text: `【阶段目标】${msVerdict.achieved}/${msVerdict.total} 达成 · ${msVerdict.verdict.title}`,
+        },
+      ]);
+    }
+    newState.milestone = results.examIndex < 8 ? planMilestone(newState, results.examIndex + 1) : null;
     const pactCheck = checkPactsAfterExam(newState, results);
     if (pactCheck.updatedPacts) {
       newState.activePacts = pactCheck.updatedPacts;

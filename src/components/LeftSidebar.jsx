@@ -3,6 +3,7 @@ import React from 'react';
 import Icons from './icons.jsx';
 import UnlockSystem from '../game/unlockSystem.js';
 import { getBgStudent } from '../game/bgInteraction.js';
+import MilestoneCard from './MilestoneCard.jsx';
 
 function LeftSidebar({ gameState, onStudentClick, selectedStudentId }) {
   const weekIndex = gameState.weekIndex || 1;
@@ -96,6 +97,9 @@ function LeftSidebar({ gameState, onStudentClick, selectedStudentId }) {
           <span className="cohesion-num">{cohesion}</span>
         </div>
       </div>
+
+      {/* 路线2-D：下一次大考的阶段目标与实时进度 */}
+      <MilestoneCard gameState={gameState} />
 
       {/* 学生名册夹（全班：12 主要学生 + 44 背景板同学） */}
       <div className="roll-book">

@@ -21,6 +21,7 @@ import { TalkStudentSelectModal, TalkDialogModal } from './TalkModal.jsx';
 import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.jsx';
 import DevPanel from './DevPanel.jsx';
 import { buildFullRoster, findRosterStudent, isBgStudent } from '../game/bgInteraction.js';
+import { evaluateMilestone } from '../game/milestones.js';
 
 function App() {
   const [gameState, setGameState] = useState(GameState.getInitialState());
@@ -125,6 +126,14 @@ function App() {
       setDisplayedStoryIds((prev) => (prev.includes(lastItem.id) ? prev : [...prev, lastItem.id]));
     }
   }, [gameState.storyLog]);
+
+  // 兜底：无论通过哪条路径进入考试相位（含开发面板快进），都确保成绩弹窗能弹出
+  React.useEffect(() => {
+    if (gameState.phase === 'exam' && !examResults) {
+      setExamResults(GameState.calculateExamResults(gameState));
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [gameState.phase]);
 
   // 点击剧情区继续（开场剧情 / 周叙事推进）
   const handleStoryClick = useCallback(() => {
@@ -632,6 +641,7 @@ function App() {
           examCount={gameState.examCount}
           classCategory={gameState.classCategory}
           onClose={handleCloseExam}
+          milestone={gameState.milestone ? evaluateMilestone(gameState.milestone, examResults) : null}
         />
       )}
 

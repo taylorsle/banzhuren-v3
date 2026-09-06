@@ -449,7 +449,7 @@ function EventModal({ event, onChoice }) {
 }
 
 // 月考结果弹窗
-function ExamResultModal({ results, examCount, classCategory, onClose }) {
+function ExamResultModal({ results, examCount, classCategory, onClose, milestone }) {
   if (!results) return null;
 
   const examName = results.examName || `第${examCount}次考试`;
@@ -516,6 +516,28 @@ function ExamResultModal({ results, examCount, classCategory, onClose }) {
               <div className="exam-stat-label">本科上线人数</div>
             </div>
           </div>
+
+          {/* 路线2-D：考前阶段目标对账 */}
+          {milestone && Array.isArray(milestone.goals) && (
+            <div className={`milestone-report tone-${(milestone.verdict && milestone.verdict.tone) || 'ok'}`}>
+              <div className="milestone-report-head">
+                <span className="milestone-report-score">
+                  🎯 阶段目标对账 · {milestone.achieved}/{milestone.total} 达成
+                </span>
+                <span className="milestone-report-title">{milestone.verdict && milestone.verdict.title}</span>
+              </div>
+              <div className="milestone-report-goals">
+                {milestone.goals.map((g, i) => (
+                  <div key={i} className={`ms-goal-row${g.done ? ' done' : ' miss'}`}>
+                    <span className="ms-goal-mark">{g.done ? '✓' : '×'}</span>
+                    <span className="ms-goal-label">{g.label}</span>
+                    <span className="ms-goal-actual">{g.actual}</span>
+                  </div>
+                ))}
+              </div>
+              <div className="milestone-report-text">{milestone.verdict && milestone.verdict.text}</div>
+            </div>
+          )}
 
           {/* 成绩表格 */}
           <div className="exam-table-wrapper">
