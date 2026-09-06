@@ -2,6 +2,7 @@
 import React from 'react';
 import UnlockSystem from '../game/unlockSystem.js';
 import Icons from './icons.jsx';
+import { isBgStudent } from '../game/bgInteraction.js';
 
 // 选择学生面板
 function CallParentSelectModal({ students, trustMap, interactionMap, insightLevel, onSelect, onClose }) {
@@ -39,6 +40,23 @@ function CallParentSelectModal({ students, trustMap, interactionMap, insightLeve
           </div>
           <div className="student-select-grid">
             {students.map((student) => {
+              // 背景板学生：轻量卡片，不走 UnlockSystem（其字段结构不兼容）
+              if (isBgStudent(student.id)) {
+                return (
+                  <div key={student.id} className="student-select-card" onClick={() => onSelect(student.id)}>
+                    <div className="student-avatar" style={{ opacity: 0.85 }}>
+                      {student.name.charAt(0)}
+                    </div>
+                    <div className="student-select-info">
+                      <div className="student-select-name">{student.name}</div>
+                      <div className="student-select-desc">
+                        {(student.traitTags || []).slice(0, 2).join(' · ') || '同学'}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               const info = getDisplayInfo(student);
               const unlockLevel = getUnlockLevel(student);
               return (

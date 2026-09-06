@@ -20,6 +20,7 @@ import {
 import { TalkStudentSelectModal, TalkDialogModal } from './TalkModal.jsx';
 import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.jsx';
 import DevPanel from './DevPanel.jsx';
+import { buildFullRoster, findRosterStudent, isBgStudent } from '../game/bgInteraction.js';
 
 function App() {
   const [gameState, setGameState] = useState(GameState.getInitialState());
@@ -319,10 +320,17 @@ function App() {
       }
       // 高考结束后判定结局
       if (next.examCount >= 8) {
-        const ending = GameState.checkEnding(next);
-        if (ending) {
-          next.phase = 'ending';
-          next.ending = ending;
+        // 若考试结算挂起了未播事件（如约定 followup，saveExamResult 已把 phase 置为 'event'），
+        // 先让事件播出并标记，事件处理完再补判结局，避免结局直接顶掉剧情（P0-4）
+        const hasPendingEvent = !!(next.currentEvent || next.weekChoices);
+        if (hasPendingEvent) {
+          next.pendingEndingAfterEvent = true;
+        } else {
+          const ending = GameState.checkEnding(next);
+          if (ending) {
+            next.phase = 'ending';
+            next.ending = ending;
+          }
         }
       }
       return next;
@@ -347,9 +355,13 @@ function App() {
         ...gameState.storyLog.filter((item) => item.id).map((item) => item.id),
       ];
       const uniqueDisplayed = [...new Set(allDisplayed)];
-      GameState.saveGame({ ...gameState, displayedStoryIds: uniqueDisplayed }, slot);
-      showToast(`已保存到存档位 ${slot + 1}`);
-      setShowSaveModal(false);
+      const saved = GameState.saveGame({ ...gameState, displayedStoryIds: uniqueDisplayed }, slot);
+      if (saved) {
+        showToast(`已保存到存档位 ${slot + 1}`);
+        setShowSaveModal(false);
+      } else {
+        showToast('存档失败：存储空间可能已满，请删除旧存档后重试');
+      }
     },
     [gameState, displayedStoryIds, showToast]
   );
@@ -393,7 +405,10 @@ function App() {
     setShowOpening(true);
   }, []);
 
-  const selectedStudent = gameState.students.find((s) => s.id === selectedStudentId);
+  // 全班花名册（12 主要学生 + 44 背景板同学），供交互选择列表与学生详情使用
+  const fullRoster = buildFullRoster(gameState);
+
+  const selectedStudent = findRosterStudent(gameState, selectedStudentId);
 
   return (
     <div className="app-container">
@@ -491,7 +506,7 @@ function App() {
             {/* 谈心 - 学生选择弹窗（挂载进 main-area，回归纸内滑出设计） */}
             {gameState.phase === 'talk' && gameState.talkState && gameState.talkState.step === 'select' && (
               <TalkStudentSelectModal
-                students={gameState.students}
+                students={fullRoster}
                 trustMap={gameState.trustMap}
                 interactionMap={gameState.studentInteractions}
                 insightLevel={gameState.insight}
@@ -505,11 +520,17 @@ function App() {
               gameState.talkState &&
               gameState.talkState.step !== 'select' &&
               (() => {
-                const s = gameState.students.find((s) => s.id === gameState.talkState.studentId);
+                const s = findRosterStudent(gameState, gameState.talkState.studentId);
+                if (!s) return null;
                 const t = gameState.trustMap[gameState.talkState.studentId] || 20;
                 const inter = gameState.studentInteractions[gameState.talkState.studentId] || 0;
-                const unlockLevel = UnlockSystem.getUnlockLevel(s.id, inter, t, gameState.insight);
-                const info = UnlockSystem.getStudentDisplayInfo(s, unlockLevel, t);
+                // 背景板学生不走 UnlockSystem（字段结构不兼容），标签留空走轻量话题
+                const unlockLevel = isBgStudent(s.id)
+                  ? 0
+                  : UnlockSystem.getUnlockLevel(s.id, inter, t, gameState.insight);
+                const info = isBgStudent(s.id)
+                  ? { tags: [] }
+                  : UnlockSystem.getStudentDisplayInfo(s, unlockLevel, t);
                 const recentEvents = GameState.getStudentRecentEvents(gameState, s.id);
                 return (
                   <TalkDialogModal
@@ -540,7 +561,7 @@ function App() {
               gameState.callParentState &&
               gameState.callParentState.step === 'select' && (
                 <CallParentSelectModal
-                  students={gameState.students}
+                  students={fullRoster}
                   trustMap={gameState.trustMap}
                   interactionMap={gameState.studentInteractions}
                   insightLevel={gameState.insight}
@@ -554,7 +575,7 @@ function App() {
               gameState.callParentState &&
               gameState.callParentState.step === 'call' && (
                 <CallParentDialogModal
-                  student={gameState.students.find((s) => s.id === gameState.callParentState.studentId)}
+                  student={findRosterStudent(gameState, gameState.callParentState.studentId)}
                   callState={gameState.callParentState}
                   onContinue={handleCallParentContinue}
                   onEnd={handleCallParentEnd}

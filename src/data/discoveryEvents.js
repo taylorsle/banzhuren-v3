@@ -35,19 +35,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么处理？',
       options: [
         {
-          text: '「手怎么了？」',
+          text: '留意并关切询问其手部异样缘由',
           result:
             '她愣了一下，下意识攥紧了拳头。「没事……不小心划的。」她低着头，声音比平时还小。你没追问，但她在办公室多站了两秒，像是在等你说点什么。',
           effect: { trustMap: { 1: 2 }, discoverSecret: { studentId: 1, key: 'perfectionism' } },
         },
         {
-          text: '没追问，但在分析表上批了句"来找我聊聊"',
+          text: '卷面批注预约面谈，为其预留缓冲与沟通台阶',
           result:
             '她看到批语的时候，手指捏着纸角，捏了好几秒。第二天早读前，她在你办公室门口站了一会儿，最后敲门进来了。',
           effect: { trustMap: { 1: 3 }, discoverSecret: { studentId: 1, key: 'perfectionism' } },
         },
         {
-          text: '「年级第三还不够好？」',
+          text: '肯定既有出色位次，启发其辩证看待成绩起伏',
           result:
             '她的肩膀缩了一下，嘴角动了动，像是想说什么，最后只说了句「还可以更好」。她走的时候，手一直缩在袖子里。',
           effect: { trustMap: { 1: -1 }, studentMental: -2, discoverSecret: { studentId: 1, key: 'perfectionism' } },
@@ -77,19 +77,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么做？',
       options: [
         {
-          text: '「手腕让我看看」',
+          text: '严肃查验其手腕绑扎情况，评估实际损伤程度',
           result:
             '他犹豫了一下，还是伸出了手。绷带解开，手腕外侧有一块淤青，不像是扭伤——更像是磕的。他看你表情变了，赶紧说"打球撞的"。你不确定是不是真的。',
           effect: { trustMap: { 2: 2 }, discoverSecret: { studentId: 2, key: 'wrist_injury' } },
         },
         {
-          text: '「训练赛那次伤的？怎么不去医务室」',
+          text: '询问是否系训练赛旧疾，督促其及时就医治疗',
           result:
             '他挠了挠头，笑了一下：「没事儿老师，过两天就好了。」但他说"过两天就好了"的时候，手指不自觉地转了一下手腕——疼的。',
           effect: { trustMap: { 2: 1 }, discoverSecret: { studentId: 2, key: 'wrist_injury' } },
         },
         {
-          text: '没多说，课后找体育老师问了情况',
+          text: '不当面追问，课后向体育专业教师核查实际伤情',
           result:
             '体育老师说："上次训练赛他确实中途下来了，说是手腕旧伤。但他不让说，说怕影响保送评估。"体育老师顿了一下。"他爸对他挺严的。"',
           effect: { insightExp: 3, discoverSecret: { studentId: 2, key: 'wrist_injury' } },
@@ -119,19 +119,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么反应？',
       options: [
         {
-          text: '轻轻敲了敲她桌面，没说话',
+          text: '叩桌提示回归数学，给其自律收整留出体面',
           result:
             '她抬头看你，脸一下子白了。你只是点了点练习册，意思是"先做数学"。她飞快地点头，把练习册翻到正确的那页。但你走开的时候，她用笔在那些字上面涂了好几层。',
           effect: { trustMap: { 5: 1 }, discoverSecret: { studentId: 5, key: 'writing_poetry' } },
         },
         {
-          text: '装作没看见',
+          text: '顺畅巡视而过，课后再行查验作业实质状况',
           result:
             '你没停，继续往前走。但第二天收作业时，你特意翻了翻她的练习册——那些小字已经被涂黑了，但还能看出痕迹。笔迹很认真，不像是随手写的。',
           effect: { insightExp: 2, discoverSecret: { studentId: 5, key: 'writing_poetry' } },
         },
         {
-          text: '课后叫她来办公室',
+          text: '课后约至办公室谈心，深入了解其文稿创作动机',
           result:
             '她来的时候手一直攥着校服下摆。你问她在写什么，她沉默了好久，说了一句"就是……写着玩的"。声音很轻，像是在等你说"以后别写了"。',
           effect: { trustMap: { 5: 2 }, discoverSecret: { studentId: 5, key: 'writing_poetry' } },
@@ -164,19 +164,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么处理？',
       options: [
         {
-          text: '拍了一下他肩膀，让他站到后面读',
+          text: '拍肩唤醒并令其移步后排站读，以防早读持续萎靡',
           result:
             '他猛地站起来，椅子刮出一声尖响，全班都回头看。他的脸涨得通红，拿着书站到教室后面。你注意到他站着的时候还在微微晃——不是不想站直，是真的很困。',
           effect: { management: 1, trustMap: { 6: -1 }, discoverSecret: { studentId: 6, key: 'burnout' } },
         },
         {
-          text: '把他叫到走廊，问他几点睡的',
+          text: '唤至走廊平和摸底作息，叮嘱规律作息之重',
           result:
             '他站在走廊里，双手垂着，像个犯错误的小孩。你说"几点睡的"，他顿了一下说"十二点多"。但他的黑眼圈比"十二点多"该有的要深。你没拆穿，只是说"早点睡"。',
           effect: { trustMap: { 6: 2 }, discoverSecret: { studentId: 6, key: 'burnout' } },
         },
         {
-          text: '没收了卷子，课后找他谈',
+          text: '暂收夜间试卷，课后当面剖析疲劳战术的得与失',
           result:
             '你把卷子收走了。他愣了一下，张了张嘴，什么也没说。课后他来办公室，站在你桌前，低着头。你翻开卷子给他看——最后一题的解题过程写了一半，思路是对的，但写到一半明显撑不住了，字迹从工整变成潦草。',
           effect: { trustMap: { 6: 3 }, discoverSecret: { studentId: 6, key: 'burnout' } },
@@ -209,19 +209,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么反应？',
       options: [
         {
-          text: '「猫挺胖的」',
+          text: '平静以猫咪长势搭话，打破防备对立壁垒',
           result:
             '他愣了一下，显然没想到你会这么说。"……还行。"他站起来，拍了拍裤子上的灰。嘴角动了一下，像是想笑又忍住了。橘猫在他脚边蹭了蹭，才慢悠悠地走了。',
           effect: { trustMap: { 10: 3 }, discoverSecret: { studentId: 10, key: 'stray_cat' } },
         },
         {
-          text: '「晚自习去哪了？」',
+          text: '就事论事核查擅离职守原由，严肃考勤常规',
           result:
             '"上厕所。"他面不改色。你看了看花坛边的猫粮残渣，又看看他。他沉默了两秒，补了一句："顺带喂了个猫。"语气里带着一种"你爱怎么处分怎么处分"的劲。',
           effect: { trustMap: { 10: 1 }, discoverSecret: { studentId: 10, key: 'stray_cat' } },
         },
         {
-          text: '没说话，转身走了',
+          text: '暂不现场问责，以静制动观察其后续日常举动',
           result:
             '你走了。第二天早读，你发现他桌上多了一包没拆的猫粮——像是放在那儿的。你没收了，他看了你一眼，什么也没说。但晚自习他又溜出去了。',
           effect: { trustMap: { 10: -1 }, management: 1, discoverSecret: { studentId: 10, key: 'stray_cat' } },
@@ -254,19 +254,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么做？',
       options: [
         {
-          text: '「午休别玩手机，收起来」',
+          text: '提醒午休保持熄屏安静，督促规范设备使用',
           result:
             '她点了点头，把手机塞进桌兜。声音很轻地说了句"对不起"。你走了，但回头看了一眼——她的手在桌兜里攥着手机，指节发白。',
           effect: { management: 1, discoverSecret: { studentId: 11, key: 'transfer_secret' } },
         },
         {
-          text: '「你脸色不太好，不舒服？」',
+          text: '关切询问身体健康状况，探查异常神色诱因',
           result:
             '她愣了一下，像是在想要不要说实话。最后说了一句"没事，就是没睡好"。你注意到她说完之后，手指无意识地碰了一下手机屏幕——又亮了。你瞥到一行字，是某条社交平台的消息通知。',
           effect: { trustMap: { 11: 2 }, discoverSecret: { studentId: 11, key: 'transfer_secret' } },
         },
         {
-          text: '没打扰她，下午找她来办公室',
+          text: '午间暂不惊扰，留待下午在办公室开展专项疏导',
           result:
             '下午她来了，坐在你对面，双手放在膝盖上。你说"中午看到你看手机，脸色不太好"。她沉默了很久，说了一句"老师，有些事我不知道该跟谁说"。',
           effect: { trustMap: { 11: 3 }, discoverSecret: { studentId: 11, key: 'transfer_secret' } },
@@ -299,19 +299,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么处理？',
       options: [
         {
-          text: '课后叫她来办公室，问她最近怎么了',
+          text: '课后叫至办公室谈心，关怀其近期疲惫与心理承载',
           result:
             '她来了，坐得笔直，双手放在膝盖上。"老师，我没事的，月考成绩确实不太理想，我会调整的。"她说得很快，像是背好的台词。但你看到她的指甲在掌心掐出了印子。',
           effect: { trustMap: { 3: 2 }, discoverSecret: { studentId: 3, key: 'leadership_burnout' } },
         },
         {
-          text: '在班会上说"以后作业副班长收一半"',
+          text: '班会调整班务分工机制，分流工作以减轻班长重负',
           result:
             '你在班会上宣布了调整。苏晚晴愣了一下——她的嘴角动了一下，像是想说什么，最后只是点了点头。下课后她来问你"老师是不是觉得我做得不好"，声音很稳，但手指在搓袖口。',
           effect: { trustMap: { 3: 1 }, cohesion: 2, discoverSecret: { studentId: 3, key: 'leadership_burnout' } },
         },
         {
-          text: '在名单上改了错字，什么也没说',
+          text: '默默代为修正登记差错，维持班务表面运转',
           result:
             '你拿起笔，把她写错的名字改了过来。她看到了，脸红了一下，小声说了句"对不起"。但第二天，她又把张昊天的名字漏了。你意识到这不是粗心的问题。',
           effect: { discoverSecret: { studentId: 3, key: 'leadership_burnout' } },
@@ -344,19 +344,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么反应？',
       options: [
         {
-          text: '「你刚才的电话，我听到了一些」',
+          text: '坦陈偶遇通话碎片，提供开诚布公的对话入口',
           result:
             '她的表情僵了一瞬，随即恢复了。"没什么，就是我妈催我办签证。"她耸了耸肩，嘴角带着一丝刺。但她的另一只手在校服口袋里攥着什么。',
           effect: { trustMap: { 7: 2 }, discoverSecret: { studentId: 7, key: 'refuses_abroad' } },
         },
         {
-          text: '「脸色不太好，有什么事可以跟我说」',
+          text: '敏锐关照其低落情绪，表明随时倾听支持的立场',
           result:
             '她看了你一眼，像是在判断你是不是认真的。最后说了一句"谢谢老师"，语气比平时少了那股刺。她走了之后，你看到窗台上留了一道指甲划过的痕迹。',
           effect: { trustMap: { 7: 3 }, studentMental: 1, discoverSecret: { studentId: 7, key: 'refuses_abroad' } },
         },
         {
-          text: '没提电话的事，只说"上课了，快回去"',
+          text: '避谈家庭私事，提醒按时归班专注听讲',
           result:
             '她"哦"了一声，转身走了。走了两步又停下来，回头看了你一眼，嘴唇动了动，最后什么也没说。那天下午她上课格外安静，没有跟旁边的人说话。',
           effect: { discoverSecret: { studentId: 7, key: 'refuses_abroad' } },
@@ -389,19 +389,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么处理？',
       options: [
         {
-          text: '课后把他叫来，把作业本还给他',
+          text: '课后单独退还作业，委婉提醒其端正署名细节',
           result:
             '他接过去看到名字栏，脸一下子红了。"啊……对不起老师，我写错了。"他的声音很小，手指搓着裤缝。你没追问，但他在办公室站了好一会儿才走。',
           effect: { trustMap: { 8: 2 }, discoverSecret: { studentId: 8, key: 'invisible' } },
         },
         {
-          text: '在作业本上改好名字，写了一句"做得很好"',
+          text: '协助扶正署名并批注褒奖，给予无声认可',
           result:
             '第二天发作业时，他翻开本子看到那行字，愣了很久。他抬头看了你一眼，嘴唇动了动，像是想说什么，最后只是低下头。但那天的课，他坐得比平时直了一些。',
           effect: { trustMap: { 8: 3 }, studentMental: 2, discoverSecret: { studentId: 8, key: 'invisible' } },
         },
         {
-          text: '上课再点他一次，给他机会回答',
+          text: '课堂再次创造发言契机，耐心等候其完整作答',
           result:
             '你在课上又点了他。他站起来，沉默了五秒。你等着，没催。最后他说了——声音很小，但答案是对的。坐下的时候，他的手在发抖，但嘴角有一点点不易察觉的弧度。',
           effect: { trustMap: { 8: 3 }, cohesion: 1, discoverSecret: { studentId: 8, key: 'invisible' } },
@@ -431,19 +431,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么处理？',
       options: [
         {
-          text: '「先别哭，坐下来跟我说说」',
+          text: '安抚其惊慌情绪，坐下耐心倾听违规寄养始末',
           result:
             '她坐在床边，双手绞在一起，眼泪一颗一颗地掉。你把鞋盒盖好，放在桌上。"它叫什么名字？""团子。"她说的时候，声音碎了一下。',
           effect: { trustMap: { 9: 3 }, studentMental: 2, discoverSecret: { studentId: 9, key: 'separation_anxiety' } },
         },
         {
-          text: '「宿舍不能养，你知道的」',
+          text: '阐明寄宿纪律公约，要求明确认识安全规范',
           result:
             '她点头点得很急，眼泪同时掉了下来。"我知道……对不起……你别告诉我妈，求你了。"她说了两遍"求你了"。你意识到这件事对她来说不只是违规那么简单。',
           effect: { trustMap: { 9: 1 }, discoverSecret: { studentId: 9, key: 'separation_anxiety' } },
         },
         {
-          text: '把仓鼠笼收走，让她明天来办公室谈',
+          text: '暂收违规宠物保障卫生，通知次日赴办公室面商处置',
           result:
             '她看着你把鞋盒拿走，整个人像是被抽空了。她没再说话，也没再哭，只是呆呆地站着。第二天她来办公室的时候，眼睛肿了一圈。',
           effect: {
@@ -480,19 +480,19 @@ export const discoveryChainEvents = {
       prompt: '你怎么反应？',
       options: [
         {
-          text: '「你刚才没笑的时候，才是真的你吧？」',
+          text: '直指其疲惫伪装，表达对真实自我的接纳与关照',
           result:
             '他的笑僵在脸上。沉默了三四秒，他低下头，手指在桌面上划了一下。"老师你今天怎么这么……"他没说完。那个"笑"还没完全垮掉，但底下已经空了。',
           effect: { trustMap: { 12: 4 }, studentMental: 1, discoverSecret: { studentId: 12, key: 'class_clown_mask' } },
         },
         {
-          text: '「怎么一个人坐这？不回宿舍？」',
+          text: '关切询问未归寝原由，了解是否存在现实困扰',
           result:
             '"在思考人生！——开玩笑的。"他站起来伸了个懒腰，动作比平时夸张了一倍。但你说"不回宿舍"的时候，他停了一拍。"就是……不太想回去。"这次没有笑。',
           effect: { trustMap: { 12: 2 }, discoverSecret: { studentId: 12, key: 'class_clown_mask' } },
         },
         {
-          text: '「别笑了，跟我说说怎么了」',
+          text: '引导卸下嬉笑防线，诚挚探问内心遭遇的难处',
           result:
             '他的笑卡了一下，像是齿轮咬错了。然后他搓了搓脸，再放下来的时候，笑没了。"老师，你怎么突然这样啊。"他说这话的时候声音很低，不像平时那个大嗓门的孙浩宇。',
           effect: { trustMap: { 12: 3 }, discoverSecret: { studentId: 12, key: 'class_clown_mask' } },

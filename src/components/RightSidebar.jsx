@@ -15,14 +15,19 @@ function RightSidebar({ gameState, onAction, disabled }) {
   const categoryOrder = ['教学', '关怀', '管理'];
   const categoryIcons = { 教学: 'book', 关怀: 'heart', 管理: 'users' };
 
-  // AP 消耗 / 周限制检查
-  const canAfford = (action) => {
+  // 行动门禁：必须与引擎 gameState._canAffordAction 保持同步
+  // （AP / 班会每周一次 / 寒假 W20-21 仅联系家长 / 高考周 W40 全禁），
+  // 否则会出现“按钮能点、引擎却静默拒绝、AP 也不扣”的情况
+  const getBlockReason = (action) => {
     const ap = gameState.actionPoints || 0;
     const cost = action.cost?.ap || 0;
-    if (cost > 0 && ap < cost) return false;
-    if (action.id === 'class_meeting' && gameState.classMeetingThisWeek) return false;
-    return true;
+    if (gameState.weekIndex === 40) return '高考周，本周行动已结束';
+    if ([20, 21].includes(gameState.weekIndex) && action.id !== 'call_parent') return '寒假期间只能联系家长';
+    if (action.id === 'class_meeting' && gameState.classMeetingThisWeek) return '本周已开过班会';
+    if (cost > 0 && ap < cost) return 'AP 不足';
+    return null;
   };
+  const canAfford = (action) => !getBlockReason(action);
 
   const isVacation = [20, 21].includes(gameState.weekIndex);
   const isGaokao = gameState.weekIndex === 40;
@@ -39,7 +44,14 @@ function RightSidebar({ gameState, onAction, disabled }) {
           <div className="week-progress-value">
             第 {weekIndex} 周
             <small>
-              · {isGaokao ? '高考周' : isVacation ? '寒假' : apExhausted ? 'AP 已用尽' : `剩 ${gameState.actionPoints} AP`}
+              ·{' '}
+              {isGaokao
+                ? '高考周'
+                : isVacation
+                  ? '寒假'
+                  : apExhausted
+                    ? 'AP 已用尽'
+                    : `剩 ${gameState.actionPoints} AP`}
             </small>
           </div>
         </div>
@@ -58,21 +70,20 @@ function RightSidebar({ gameState, onAction, disabled }) {
                 {categories[category].map((action) => {
                   const affordable = canAfford(action);
                   const costAp = action.cost?.ap || 0;
+                  const blockReason = getBlockReason(action);
                   return (
                     <button
                       key={action.id}
                       className="action-item"
                       onClick={() => onAction(action.id)}
                       disabled={disabled || !affordable}
-                      title={!affordable ? 'AP 不足或已达本周上限' : action.description}
+                      title={blockReason || action.description}
                     >
                       <span className="action-item-icon">{Icons[action.icon] || Icons.book}</span>
                       <div className="action-item-body">
                         <div className="action-item-name">
                           {action.name}
-                          {action.id === 'class_meeting' && (
-                            <span className="action-item-limited">每周1次</span>
-                          )}
+                          {action.id === 'class_meeting' && <span className="action-item-limited">每周1次</span>}
                         </div>
                         <div className="action-item-desc">{action.description}</div>
                       </div>

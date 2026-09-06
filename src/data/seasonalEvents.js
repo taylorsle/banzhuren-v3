@@ -22,18 +22,18 @@ export const seasonalEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '让大家站起来活动两分钟再继续',
+        text: '号召全班起立活动舒展筋骨两分钟，待精神振作后再续讲授',
         result:
           '你拍了拍手说"全体起立，伸个懒腰"。教室里一阵桌椅响动，有人打哈欠有人揉腰。两分钟后坐下，眼神清醒了不少。',
         effect: { studentMental: 3, energy: -1 },
       },
       {
-        text: '点名几个趴着的回答问题',
+        text: '抽取趴桌同学起立解答问题，以互动问答调动听讲神经',
         result: '你点了后排趴着的几个，他们站起来一脸懵。答不上来，但至少清醒了。有人小声嘀咕"又被抓了"。',
         effect: { studentObedience: 1, studentMental: -2 },
       },
       {
-        text: '不管，继续讲',
+        text: '按既定计划稳步讲授题型，保持讲解连贯性',
         result: '你继续讲题，后排趴着的人越来越多。讲到一半发现前排也有人开始走神了，窗外的阳光照得人昏昏欲睡。',
         effect: { classGrades: -2, studentMental: -1 },
       },
@@ -52,18 +52,18 @@ export const seasonalEvents = [
     randomTwoStudents: true,
     choices: [
       {
-        text: '开一条缝，定个规矩：窗户开一半，嫌冷的加件校服',
+        text: '窗户定置为开合半幅，明确兼顾通风与保暖的折中规范',
         result: '你走过去把窗户定在开一半的位置，说"就这么着，嫌冷的自己加衣服"。两人都没再动，算是默认了。',
         effect: { studentMental: 1, studentObedience: 1, managementExp: 1 },
       },
       {
-        text: '窗户全关，开门通风',
+        text: '关闭全部窗户改由前后门换气，平息靠窗争执',
         result:
           '你把窗户全关了，打开前后门通风。风从走廊灌进来，靠门的同学缩了缩脖子。闷是解决了，但没多久又开始犯困。',
         effect: {},
       },
       {
-        text: '随他们去',
+        text: '尊重学生自主协商能力，不直接干涉微观开合',
         result: '你没管。两人继续无声地较劲，窗户开开关关折腾了一整节课。下课后靠窗那个摔了一下课本，脸不太好看。',
         effect: { studentMental: -1, studentObedience: -1 },
       },
@@ -82,18 +82,18 @@ export const seasonalEvents = [
     randomStudent: true,
     choices: [
       {
-        text: '让大家看两分钟雪再上课，约法三章：下课才能出去',
+        text: '留出两分钟统一观赏初雪，约法三章课上严守纪律',
         result:
           '你说"看两分钟，看够了就收心"。教室里安静了片刻，然后有人说"老师真够意思"。两分钟后真的转回来了，上课反而认真。',
         effect: { studentMental: 2, studentObedience: 1, energy: -1 },
       },
       {
-        text: '严格考勤，迟到的站后面',
+        text: '严明课堂考勤规章，令迟到同学在后排站立听课',
         result: '你板着脸记了迟到，让三个人站后面。教室安静了，但气氛沉闷，好几个人偷偷往窗外瞟。',
         effect: { studentObedience: 2, studentMental: -2, trustInvolved: -1 },
       },
       {
-        text: '当没看见，照常讲',
+        text: '聚焦知识传授主干，视若寻常继续授课',
         result:
           '你开始讲题，但底下没几个人在听。有人拿笔在草稿纸上画雪花，有人趴着看窗外。一节课下来讲了什么自己都没底。',
         effect: { studentObedience: -2, classGrades: -1 },
@@ -113,19 +113,19 @@ export const seasonalEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '课间开窗通风五分钟，上课再关',
+        text: '安排课间开窗换气五分钟，上课闭窗保持室温',
         result:
           '你让大家课间把窗户打开透透气。冷风灌进来，好几个人缩脖子，但通风后确实清醒了不少。上课关窗，状态好多了。',
         effect: { studentMental: 3, energy: -1 },
       },
       {
-        text: '让大家脱外套别捂着',
+        text: '提醒适时解开或脱去臃肿外套，自主调控舒适度',
         result:
           '你说"嫌热就脱外套，别硬捂着"。几个学生脱了校服外套，靠暖气那排脸色好了一些。小事一桩，但确实舒服了点。',
         effect: { studentMental: 1, studentObedience: 1 },
       },
       {
-        text: '忍着，别开窗怕着凉',
+        text: '维持门窗严密关闭，优先防范冬季冷风侵袭致病',
         result: '你没让开窗。教室里越来越闷，后排打哈欠的越来越多。第二节课有人趴下了，你叫起来的时候他一脸迷糊。',
         effect: { studentMental: -2, classGrades: -1 },
       },
@@ -144,17 +144,17 @@ export const seasonalEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '调整下午第一节课节奏，先提问热身再讲新课',
+        text: '调整下午课堂结构，前置提问互动热身再切入新授课',
         result: '你改变策略，下午第一节课先提问几个简单的，把气氛带起来再讲新内容。效果不错，睡觉的人少了。',
         effect: { classGrades: 1, studentMental: 1, energy: -1, teachingExp: 1 },
       },
       {
-        text: '困的自觉站起来听课',
+        text: '倡导自律意识，困倦者自觉起立听课自我提神',
         result: '你说"困的自己站起来"。几个学生磨蹭着站起来了，站着确实清醒了，但脸上不太好看。',
         effect: { studentObedience: 1, studentMental: -2 },
       },
       {
-        text: '讲重点，睡就睡吧',
+        text: '抓紧宝贵课堂时间直奔重难点讲授，确保容量',
         result: '你继续讲你的，底下睡倒一片。讲完重点才发现清醒的人不到一半，讲的那些等于白讲。',
         effect: { classGrades: -2, studentObedience: -1 },
       },
@@ -173,18 +173,18 @@ export const seasonalEvents = [
     randomStudent: true,
     choices: [
       {
-        text: '让过敏严重的坐到离窗远的位置，窗户蒙层纱',
+        text: '调移易感学生至远离窗口座次，并在窗框处加覆防絮纱网',
         result:
           '你调整了座位，把过敏最严重的那个换到离窗最远的位置，又找了块旧窗帘布蒙在窗纱上。那学生鼻子红红的，小声说了句"谢谢老师"。',
         effect: { studentMental: 1, trustInvolved: 2, managementExp: 1, energy: -1 },
       },
       {
-        text: '关窗，开风扇',
+        text: '关闭窗扇隔绝飞絮，开启风扇加速室内空气内循环',
         result: '你关上窗户打开风扇。过敏的学生好了一些，但教室里闷热，有人开始犯困。风扇"呼呼"转着，讲课得提高嗓门。',
         effect: { studentMental: 0 },
       },
       {
-        text: '没办法，忍忍就过去了',
+        text: '鼓励克服季节性自然环境考验，按原样坚持上课',
         result: '你说了句"过几天就好了"。过敏的学生低着头没说话，一节课打了十几个喷嚏。下课的时候你看他眼睛都揉红了。',
         effect: { studentMental: -2, trustInvolved: -1 },
       },
@@ -203,18 +203,18 @@ export const seasonalEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '把课调到相对凉快的时段，备些藿香正气水',
+        text: '协调课表至清凉时段授课，并在班内常备防暑应急药品',
         result:
           '你跟其他老师协调了一下，把数学课换到上午第一节。又在办公室备了藿香正气水。学生听说后有人笑着说"老师想得真周到"。',
         effect: { studentMental: 2, classGrades: 1, energy: -1, managementExp: 1 },
       },
       {
-        text: '允许上课喝水、扇扇子',
+        text: '允许学生自备饮水与手摇折扇，放宽防暑物理限制',
         result: '你说"热就喝水扇扇子，别影响别人就行"。教室里此起彼伏的扇子声，虽然略显松散，但至少没人中暑。',
         effect: { studentMental: 1, studentObedience: -1 },
       },
       {
-        text: '忍一忍，最后阶段了',
+        text: '动员大家咬牙克服酷暑环境，全力冲刺最后关键期',
         result:
           '你继续讲题。底下有人拿书当扇子，有人不停擦汗。一节课下来你自己也热得够呛，讲的内容学生吸收了多少心里没底。',
         effect: { studentMental: -2, classGrades: -1 },

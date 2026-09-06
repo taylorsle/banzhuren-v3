@@ -17,18 +17,18 @@ export const officeEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '放下笔认真听两句，顺便交流下管纪律的办法',
+        text: '放下案头工作倾听交流，共同探讨班级常规管理策略',
         result:
           '你放下红笔跟她聊了几句。她说她班上周子轩上课接话茬，你分享了点自己的经验。聊完她心情好了不少，你也有点收获。',
         effect: { mental: 1, managementExp: 1, energy: -1 },
       },
       {
-        text: '边改作业边应付',
+        text: '维持手头批阅作业进度，礼貌性简要附和',
         result: '你继续改作业，偶尔"嗯"一声。她说了一会儿觉得没意思，悻悻地走了。作业倒是改完了一摞。',
         effect: { mental: -1 },
       },
       {
-        text: '借口去厕所躲掉',
+        text: '借故离室回避人情是非，专心投入个人事务',
         result: '你说"我去趟厕所"，起身就走了。回来的时候她已经走了。办公室安静了，但好像少了点什么。',
         effect: { mental: -1 },
       },
@@ -46,18 +46,18 @@ export const officeEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '借，顺便提醒上次的红笔',
+        text: '借出所需物品，顺带幽默提醒归还前次所借文具',
         result:
           '你把粉笔和U盘递给她，笑着说"上次那支红笔还没还我呢"。她拍了一下脑门："哎呀忘了！明天还你。"两个人都笑了。',
         effect: { mental: 1, managementExp: 1 },
       },
       {
-        text: '借了不提旧账',
+        text: '慷慨出借办公用品，对过往借物略过不提',
         result: '你把东西借给她，没提红笔的事。她道了谢就走了。小事一桩，就是那支红笔大概回不来了。',
         effect: {},
       },
       {
-        text: '说没有，婉拒',
+        text: '言明手头物资紧俏，委婉谢绝借调请求',
         result:
           '你说"粉笔也不多了，U盘刚借走了"。她"哦"了一声走了，脸上的表情不太好读。你继续改作业，心里有点过意不去。',
         effect: { mental: -1 },
@@ -81,18 +81,18 @@ export const officeEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '承认问题，回去调整教学节奏并找薄弱学生谈心',
+        text: '坦诚领受年级指示，着手重构教学方案并跟进薄弱学生',
         result:
           '你点头认了，没多辩解。回去之后重新梳理了教学计划，圈了几个薄弱学生准备找时间谈心。压力是大了点，但方向清楚了。',
         effect: { mental: -2, managementExp: 2, classGrades: 1, energy: -1 },
       },
       {
-        text: '表态会抓，但回去照旧',
+        text: '积极应承领导要求，维持既定方案按部就班推进',
         result: '你连声说"是是是，我一定抓"。从主任办公室出来松了口气，但心里清楚该抓的还没抓。下周再说吧。',
         effect: { mental: -2, managementExp: 1 },
       },
       {
-        text: '据理力争，说题难',
+        text: '据实向上级陈述试题信效度与学情实际，阐明客观评判依据',
         result: '你说"这次题确实难，平行班也降了"。主任脸一沉："别人降是别人的事，你班降是你的事。"谈话不欢而散。',
         effect: { mental: -3, managementExp: 1 },
       },
@@ -110,17 +110,17 @@ export const officeEvents = [
     involvedStudents: [],
     choices: [
       {
-        text: '当晚把教案和听课笔记补齐',
+        text: '连夜全面查漏补缺，规范完善教案与听课业务档案',
         result: '你加班到十点，把教案和听课笔记都补齐了。累是累了点，但翻看的时候发现自己确实有些地方该调整了。',
         effect: { energy: -2, teachingExp: 1, mental: -1 },
       },
       {
-        text: '补个大概，应付一下',
+        text: '针对核心框架进行要点充实，达成检查基本标准',
         result: '你翻了翻之前的教案，补了几个空缺的地方。够不够用心里没底，但至少不是空白。检查的时候再看吧。',
         effect: { energy: -1, mental: -1 },
       },
       {
-        text: '拖到检查前一天熬夜赶',
+        text: '优先处置眼前紧急要务，把案头资料顺延至检查前集中整理',
         result: '你一直拖着，直到检查前一天才急了。熬到凌晨两点才补完，第二天上课脑子都是糊的。',
         effect: { energy: -3, mental: -2, teachingExp: 1 },
       },
@@ -143,19 +143,19 @@ export const officeEvents = [
     randomStudent: true,
     choices: [
       {
-        text: '坚决退回，但真诚感谢心意，承诺会继续关注孩子',
+        text: '严辞谢绝物质礼品，诚挚领受心意并重申全力育人承诺',
         result:
           '你把袋子塞回家长手里，认真说"心意我领了，东西真不能收。您家孩子我会继续盯着的"。家长愣了一下，然后笑了，连声说谢谢。',
         effect: { trustInvolved: 2, mental: 1, managementExp: 1 },
       },
       {
-        text: '收下水果退回茶叶，事后找机会还人情',
+        text: '酌情留存生鲜消耗品而退还贵重礼品，寻机以学生物资形式对等回馈',
         result:
           '你留下水果退了茶叶，家长千恩万谢地走了。你看着那袋水果，心里不太踏实——明天找个机会给学生买点文具还回去吧。',
         effect: { trustInvolved: 1, mental: -1 },
       },
       {
-        text: '收下了',
+        text: '顺应家长盛情收存礼品，免于推搡尴尬',
         result:
           '你没再推辞，收下了。家长走后你看着那盒茶叶，总觉得心里不太舒服。以后在班里看那个学生的时候，总觉得多了点什么。',
         effect: { mental: -2, trustInvolved: -1 },
@@ -177,18 +177,18 @@ export const officeEvents = [
     randomStudent: true,
     choices: [
       {
-        text: '先听完，再约双方学生和家长当面沟通',
+        text: '详尽倾听家长诉求，预约多方到校开展现场事实查证与调解',
         result:
           '你耐心听家长说完，然后说"情况我了解了，但我得先跟孩子和对方都聊聊，咱们下周约个时间当面说"。家长虽然还急，但看你态度认真，勉强答应了。',
         effect: { trustInvolved: 2, managementExp: 2, energy: -2, mental: -1 },
       },
       {
-        text: '解释情况，让家长回去再问问孩子',
+        text: '客观反馈校方掌握情况，建议家长返家同孩子作进一步核实',
         result: '你把了解到的情况跟家长说了，建议他回去再跟孩子确认一下。家长走了，但表情还是半信半疑。',
         effect: { trustInvolved: 1, mental: -1 },
       },
       {
-        text: '直接说孩子说的不一定属实，让家长别急',
+        text: '明确提醒陈述可能存在主观认知偏差，劝导家长理性冷静',
         result: '你说"孩子说的事有时候跟实际有出入，您别太着急"。家长脸一沉："您意思是我家孩子说谎？"气氛一下僵了。',
         effect: { trustInvolved: -2, mental: -1 },
       },
@@ -209,18 +209,18 @@ export const officeEvents = [
     randomStudent: true,
     choices: [
       {
-        text: '谦虚几句，顺便说说孩子接下来要注意的',
+        text: '谦逊感谢肯定，借机与家长交流下一阶段学科提分要点',
         result:
           '你说"主要是孩子自己努力"，然后趁机跟家长说了几条接下来的建议。家长连连点头，记在手机里。旁边同事小声说"你可真耐心"。',
         effect: { mental: 2, trustInvolved: 2, teachingExp: 1 },
       },
       {
-        text: '客气两句送走',
+        text: '简要礼貌应答并送别家长，维系得体的家校礼节',
         result: '你笑着说"应该的"，客气了几句就送家长走了。心里暖暖的，虽然没多说什么。',
         effect: { mental: 1 },
       },
       {
-        text: '说这是应该的，不用专门跑一趟',
+        text: '申明立德树人乃分内职责，劝请家长不必专程来校奔波',
         result:
           '你说"这是我应该做的，不用专门跑一趟"。家长愣了一下，笑着说"那就不打扰了"。走的时候脚步比来的时候快了些。',
         effect: { trustInvolved: -1 },

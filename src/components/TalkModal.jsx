@@ -3,6 +3,7 @@ import React from 'react';
 import UnlockSystem from '../game/unlockSystem.js';
 import TalkData from '../data/talkData.js';
 import Icons from './icons.jsx';
+import { isBgStudent, getBgTopics } from '../game/bgInteraction.js';
 
 // 学生选择列表面板
 function TalkStudentSelectModal({ students, trustMap, interactionMap, insightLevel, onSelect, onClose }) {
@@ -26,6 +27,28 @@ function TalkStudentSelectModal({ students, trustMap, interactionMap, insightLev
           </div>
           <div className="student-select-grid">
             {students.map((student) => {
+              // 背景板学生：轻量卡片，不走 UnlockSystem（其字段结构不兼容）
+              if (isBgStudent(student.id)) {
+                return (
+                  <div key={student.id} className="student-select-card" onClick={() => onSelect(student.id)}>
+                    <div className="student-avatar" style={{ opacity: 0.85 }}>
+                      {student.name.charAt(0)}
+                    </div>
+                    <div className="student-select-info">
+                      <div className="student-select-name">
+                        {student.name}
+                        <span style={{ fontSize: 10, color: 'var(--text-faint)', fontWeight: 'normal', marginLeft: 6 }}>
+                          同学
+                        </span>
+                      </div>
+                      <div className="student-select-desc">
+                        {student.archetype} · {(student.traitTags || []).slice(0, 2).join('·')}
+                      </div>
+                    </div>
+                  </div>
+                );
+              }
+
               const trust = trustMap[student.id] || 20;
               const interactions = interactionMap[student.id] || 0;
               const unlockLevel = UnlockSystem.getUnlockLevel(student.id, interactions, trust, insightLevel);
@@ -97,7 +120,10 @@ function TalkDialogModal({
   const { step, opening, currentTopic, response, closing } = talkState;
   const pathOptions = talkState._pathOptions || null;
 
-  const availableTopics = TalkData.getAvailableTopics({
+  // 背景板学生：固定三个轻量话题；主要学生走 TalkData 主链路
+  const availableTopics = isBgStudent(student.id)
+    ? getBgTopics()
+    : TalkData.getAvailableTopics({
     studentId: student.id,
     trust: trust,
     insightLevel: insightLevel,
@@ -126,7 +152,7 @@ function TalkDialogModal({
           <div className="dialogue-panel-avatar">{student.name.charAt(0)}</div>
           <div className="dialogue-panel-title">
             <div className="dialogue-panel-name">与 {student.name} 谈心</div>
-            <div className="dialogue-panel-sub">{student.seat} · 一对一谈心</div>
+            <div className="dialogue-panel-sub">{student.seat || student.seatZone || '教室'} · 一对一谈心</div>
           </div>
           <button className="dialogue-panel-close" onClick={onEnd}>
             {Icons.close}

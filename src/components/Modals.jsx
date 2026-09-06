@@ -3,10 +3,75 @@ import React from 'react';
 import UnlockSystem from '../game/unlockSystem.js';
 import Icons from './icons.jsx';
 import GameState from '../game/gameState.js';
+import { isBgStudent } from '../game/bgInteraction.js';
 
 // 学生详情弹窗
 function StudentModal({ student, insightLevel, trust, interactions, examHistory, onClose }) {
   if (!student) return null;
+
+  // 背景板学生：轻量档案（无 stats/hidden/tags 深池字段，不走 UnlockSystem）
+  if (isBgStudent(student.id)) {
+    return (
+      <div className="modal-overlay" onClick={onClose}>
+        <div className="modal-content" onClick={(e) => e.stopPropagation()}>
+          <div className="modal-header">
+            <span className="modal-title">学生档案</span>
+            <button className="modal-close" onClick={onClose}>
+              {Icons.close}
+            </button>
+          </div>
+          <div className="modal-body">
+            <div className="student-detail-info">
+              <div className="student-detail-avatar">{student.name.charAt(0)}</div>
+              <div className="student-detail-basic">
+                <div className="student-detail-name">{student.name}</div>
+                <div className="student-detail-seat">
+                  {student.seatZone || '教室'} · {student.gender}生
+                </div>
+              </div>
+            </div>
+            <div className="detail-section">
+              <div className="detail-section-title">基本印象</div>
+              <div className="detail-section-content">
+                {student.archetype}，成绩{student.gradeBand}等，年级排名大约{student.rankRange}。
+              </div>
+            </div>
+            {(student.traitTags || []).length > 0 && (
+              <div className="detail-section">
+                <div className="detail-section-title">性格标签</div>
+                <div className="detail-section-content">
+                  <div className="student-tags">
+                    {student.traitTags.map((tag, i) => (
+                      <span key={i} className="student-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            )}
+            {student.relatedDeepId && student.relationType && student.relationType !== '无' && (
+              <div className="detail-section">
+                <div className="detail-section-title">人际关系</div>
+                <div className="detail-section-content">和班里某位主要学生是「{student.relationType}」关系。</div>
+              </div>
+            )}
+            <div
+              style={{
+                fontSize: '11px',
+                color: 'var(--text-faint)',
+                marginTop: '8px',
+                fontStyle: 'italic',
+                textAlign: 'center',
+              }}
+            >
+              这是一位普通的班级同学，可以通过谈心、联系家长做简单了解。
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const unlockLevel = UnlockSystem.getUnlockLevel(student.id, interactions, trust, insightLevel);
   const info = UnlockSystem.getStudentDisplayInfo(student, unlockLevel, trust);

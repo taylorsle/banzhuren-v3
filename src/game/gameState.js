@@ -17,6 +17,15 @@ import {
   applyChainChoice,
 } from '../data/chainEvents.js';
 import { wirePickAtNewGame } from './pickAtNewGame.js';
+import {
+  isBgStudent,
+  getBgStudent,
+  getBgOpening,
+  getBgTopics,
+  getBgResponse,
+  getBgClosing,
+  getBgCallDialog,
+} from './bgInteraction.js';
 import { gateWeekEvent, resolveRoleAnchors } from './chainGate.js';
 import { directWeek, isFragmentMoodCompatible } from './weekDirector.js';
 import { discoveryChainEvents } from '../data/discoveryEvents.js';
@@ -2391,7 +2400,7 @@ export default {
     // 这里不重复执行 studentMental / studentObedience / insightExp 分支（避免作用域错误 + 洞察双算）
     const isSpecialFlow = actionId === 'talk_student' || actionId === 'call_parent' || actionId === 'observe';
     if (effect.apGain) {
-      newState.actionPoints = Math.min(newState.maxActionPoints || 10, newState.actionPoints + effect.apGain);
+      newState.actionPoints = Math.min(newState.maxActionPoints || 14, newState.actionPoints + effect.apGain);
     }
     // 数值R3：行动带来的成绩增益走软封顶阻尼
     if (effect.classGrades)
@@ -2591,6 +2600,22 @@ export default {
   selectTalkStudent(state, studentId) {
     if (state.phase !== 'talk' || !state.talkState) return state;
 
+    // 背景板学生：走轻量谈心分支（无个人线，文案由 bgInteraction 生成）
+    if (isBgStudent(studentId)) {
+      const bg = getBgStudent(studentId);
+      if (!bg) return state;
+      const trust = state.trustMap[studentId] || 20;
+      return {
+        ...state,
+        talkState: {
+          ...state.talkState,
+          step: 'opening',
+          studentId: studentId,
+          opening: getBgOpening(bg, trust),
+        },
+      };
+    }
+
     const student = state.students.find((s) => s.id === studentId);
     if (!student) return state;
 
@@ -2606,6 +2631,15 @@ export default {
         opening: opening,
       },
     };
+  },
+
+  // 谈心结束语（背景板走轻量文案，主要学生走 TalkData）
+  _getTalkClosing(state) {
+    const { studentId, effect } = state.talkState;
+    if (isBgStudent(studentId)) {
+      return getBgClosing(getBgStudent(studentId), effect || {});
+    }
+    return TalkData.getClosing(studentId, effect || {});
   },
 
   // 谈心继续（从开场到话题选择）
@@ -2635,7 +2669,7 @@ export default {
           },
         };
       }
-      const closing = TalkData.getClosing(state.talkState.studentId, state.talkState.effect || {});
+      const closing = this._getTalkClosing(state);
       return {
         ...state,
         talkState: {
@@ -2648,7 +2682,7 @@ export default {
 
     if (step === 'options') {
       // 从选项阶段到结束（选项已被选择）
-      const closing = TalkData.getClosing(state.talkState.studentId, state.talkState.effect || {});
+      const closing = this._getTalkClosing(state);
       return {
         ...state,
         talkState: {
@@ -2697,6 +2731,25 @@ export default {
 
     const { studentId } = state.talkState;
     const trust = state.trustMap[studentId] || 20;
+
+    // 背景板学生：轻量话题回应（不进 TalkData 主链路，无事件/路径话题）
+    if (isBgStudent(studentId)) {
+      const bg = getBgStudent(studentId);
+      const result = bg ? getBgResponse(bg, topicId) : null;
+      if (!result) return state;
+      return {
+        ...state,
+        talkState: {
+          ...state.talkState,
+          step: 'response',
+          currentTopic: topicId,
+          response: result,
+          effect: result.response.effect,
+          _pathOptions: null,
+          _chosenOption: null,
+        },
+      };
+    }
 
     // 如果是事件话题，传递事件名称用于对话定制
     let eventTitle = null;
@@ -2970,7 +3023,10 @@ export default {
     }
 
     // 将谈心对话记录写入主对话记录
-    const student = newState.students.find((s) => s.id === studentId);
+    // 背景板学生不在 state.students 中，从数据源取姓名
+    const student = isBgStudent(studentId)
+      ? getBgStudent(studentId)
+      : newState.students.find((s) => s.id === studentId);
     const studentName = student ? student.name : '学生';
     const talkLogEntries = [];
 
@@ -3113,6 +3169,24 @@ export default {
     if (state.phase !== 'call_parent' || !state.callParentState) return state;
 
     const student = state.students.find((s) => s.id === studentId);
+
+    // 背景板学生：轻量通话（短对话 + 轻量反馈，不读 stats，无随机事件触发）
+    if (!student && isBgStudent(studentId)) {
+      const bg = getBgStudent(studentId);
+      if (!bg) return state;
+      const { dialogLines, effect } = getBgCallDialog(bg);
+      return {
+        ...state,
+        callParentState: {
+          step: 'call',
+          studentId,
+          dialogLines,
+          dialogIndex: 0,
+          effect,
+        },
+      };
+    }
+
     if (!student) return state;
 
     const trust = state.trustMap[studentId] || 20;
@@ -3412,7 +3486,10 @@ export default {
     }
 
     // 将通话对话记录写入主对话记录
-    const student = newState.students.find((s) => s.id === studentId);
+    // 背景板学生不在 state.students 中，从数据源取姓名
+    const student = isBgStudent(studentId)
+      ? getBgStudent(studentId)
+      : newState.students.find((s) => s.id === studentId);
     const dialogLines = newState.callParentState.dialogLines || [];
 
     // 通话开始标记
@@ -3420,7 +3497,7 @@ export default {
       {
         id: _uid('call_start'),
         type: 'narrator',
-        text: `📞 你拨通了${student.name}家长的电话……`,
+        text: `📞 你拨通了${student ? student.name : '学生'}家长的电话……`,
       },
     ];
 
@@ -3888,6 +3965,17 @@ export default {
     if (newState.weekPendingExam) {
       newState.weekPendingExam = false;
       newState.phase = 'exam';
+    } else if (newState.pendingEndingAfterEvent) {
+      // 高考后的约定 followup 等挂起事件先播出，播完在此补判结局，
+      // 避免关闭考试弹窗时结局直接顶掉未播剧情（P0-4）
+      newState.pendingEndingAfterEvent = false;
+      const delayedEnding = this.checkEnding(newState);
+      if (delayedEnding) {
+        newState.phase = 'ending';
+        newState.ending = delayedEnding;
+      } else {
+        newState.phase = 'playing';
+      }
     } else {
       newState.phase = 'playing';
     }
@@ -5312,8 +5400,14 @@ export default {
       savedAt: new Date().toISOString(),
       version: '1.0',
     };
-    localStorage.setItem(`teacher_sim_save_${slot}`, JSON.stringify(saveData));
-    return true;
+    try {
+      localStorage.setItem(`teacher_sim_save_${slot}`, JSON.stringify(saveData));
+      return true;
+    } catch (err) {
+      // 配额写满 / 隐私模式 / localStorage 被禁用时，不能让异常冒泡导致整页白屏
+      console.error('[saveGame] 写入存档失败：', err);
+      return false;
+    }
   },
 
   // 读档
