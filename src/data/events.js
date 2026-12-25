@@ -833,7 +833,8 @@ export const randomEvents = [
         effect: { studentObedience: -2, classGrades: -1 },
       },
     ],
-  },
+  }
+,
 
 {
   id: 'event_16',
@@ -841,7 +842,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '算分',
   description: '—— 教室 · 小测后 ——\n课间你路过，赵一鸣正拿红笔在小测卷边上一行行加减，算到第三遍。旁边有人问"几分"，他手一抖，笔尖戳破了纸。"没……还没算完。"',
-  requiredAction: ['talk'],
+  requiredAction: ['talk_student'],
   involvedStudents: [6],
   choices: [
     { text: '坐到他身旁，陪他把试卷翻回正面分析错题', result: '他算分的手停了。你说不急，他嗯了一声，开始看错题而不是算排名。', effect: { studentMental: +3, insightExp: +1 } },
@@ -871,7 +872,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '空着的座位',
   description: '—— 教室 · 课间 ——\n你注意到何梦瑶旁边的位置空了——原本坐那的女生这几天总往后面挪。何梦瑶低头写作业，像没察觉。走廊上几个女生捂着嘴笑，声音压得很低。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [11],
   choices: [
     { text: '借常规轮转契机微调座次，自然优化周边人员组合', result: '你没点破，把那几个女生拆到不同排。何梦瑶没抬头，但第二天她没再把椅子往墙边挪。', effect: { cohesion: +3, studentMental: +2 } },
@@ -886,7 +887,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '一通电话',
   description: '—— 办公室 · 午间 ——\n陈浩然他爸打来电话，不是投诉，是问。"老师，浩然最近……还行吧？他回家不太说话。"电话那头顿了顿，"我怕我多问一句他又烦。"',
-  requiredAction: ['talk'],
+  requiredAction: ['talk_student'],
   involvedStudents: [2],
   choices: [
     { text: '客观反馈在校状态，建议家长多关注情绪少追问分数', result: '电话那头松了口气。当晚你找陈浩然随口聊两句球赛，他难得多说了几句。', effect: { cohesion: +2, insightExp: +2 } },
@@ -901,7 +902,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '抽屉里的稿子',
   description: '—— 教室 · 自习收作业 ——\n收作业时一张纸从沈知夏抽屉滑出来，是篇没写完的小说，边角卷了。她伸手要捡，又缩回去。你扫了一眼开头，文笔是真的好。"数理"那栏的作业本却还空着。',
-  requiredAction: ['talk'],
+  requiredAction: ['talk_student'],
   involvedStudents: [5],
   choices: [
     { text: '将手稿交还，就事论事确认数理作业的提交节点', result: '她红着脸说"明天"。第二天不仅交了，还在作业末尾夹了张纸条，写着"谢谢老师没念出来"。', effect: { studentMental: +3, classGrades: +1, insightExp: +2 } },
@@ -916,7 +917,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '着地那一下',
   description: '—— 操场 · 体育课 ——\n体育老师喊你别走。孙浩宇跳箱逞能，没助跑直接上，着地那一下脚踝一歪，整个人栽在垫子外。他撑着坐起来，龇牙还嘴硬"没事没事"，脸已经白了。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [12],
   choices: [
     { text: '立即护送至校医务室处置，提醒运动务必注重规程', result: '他瘸着腿被你架走，嘴上还在贫。第二天上课他脚踝绑着绷带，安分了不少。', effect: { studentMental: +1, studentObedience: +2 } },
@@ -931,7 +932,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '黑板上那道题',
   description: '—— 教室 · 数学课 ——\n你刚写完板书，周子轩举手："老师这步有问题。"全班抬头。他站起来，三两句把你的推导挑了个缝——挑得还真在点子上。底下有人开始翻书对。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [4],
   choices: [
     { text: '坦然接纳指正，请他上台演示补充步骤', result: '他上去改完，回座时难得没毒舌。班里那股劲儿被带起来了，后半节课提问的人多了。', effect: { classGrades: +3, cohesion: +2, insightExp: +1 } },
@@ -943,7 +944,7 @@ export const randomEvents = [
 {
   id: 'event_23',
   topics: ['自习纪律', '班级管理', '默契'],
-  moodHint: 'negative',
+  moodHint: 'neutral',
   title: '自习那点动静',
   description: '—— 教室 · 晚自习 ——\n你站后门听了十分钟。自习纪律这周肉眼可见地松——不是谁带头闹，是大家默契地压低了声音各聊各的。值日的苏晚晴敲了两回桌子，没人真当回事。她回到座位，把值日牌转了个面。',
   requiredAction: ['class_meeting'],
@@ -962,7 +963,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '熄灯后的五楼',
   description: '—— 女生宿舍 · 熄灯查寝 ——\n熄灯查寝，只有刘诗雨的床沿还亮着边。她坐在黑暗里，手机扣在腿上，见你来一缩。"老师，我马上睡。"枕头上一片洇湿的深色。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [9],
   choices: [
     { text: '暂允其通完家话平复心情，陪伴片刻后再督促就寝', result: '你点头。她蜷在楼道角打了三分钟，声音越压越低，最后是"妈，我去睡了"。回来说了声晚安。第二天眼睛有点肿，但能笑了。', effect: { studentMental: +3, insightExp: +2, studentObedience: -1 } },
@@ -977,7 +978,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '完美的作业',
   description: '—— 办公室 · 批改作业 ——\n王博文的作业批起来最舒服：字迹工整，步骤齐全。可多翻几页，他好几道题的过程和你刚收进柜子的参考答案一字不差。连错别字都照抄了。',
-  requiredAction: ['correct_homework', 'talk'],
+  requiredAction: ['correct_homework', 'talk_student'],
   involvedStudents: [8],
   choices: [
     { text: '课后面谈退还作业，现场抽取一道类似题型请其独立解析', result: '他站在办公桌边做了十分钟，错两处。你圈出来，说这才是真的。他盯着红圈看了会儿，说"老师，我下次自己试试"。', effect: { insightExp: +3, classGrades: +1, cohesion: +1 } },
@@ -1007,7 +1008,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '橡皮擦破的洞',
   description: '—— 教室 · 随堂测 ——\n林墨白的笔停在选择题第三道。她把原答案擦掉重写，又擦，纸面越擦越薄，终于"刺啦"破了个洞。她盯着那个洞，五分钟没再落笔。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [1],
   choices: [
     { text: '走上前轻掩破损处，温和指引先跳过该题攻克后续', result: '她抬头看你，眼圈红着但没有泪，点头。后半张卷子开始动笔。下课她主动过来，"老师，那道题，我回头补上"。声音轻，但稳。', effect: { studentMental: +3, insightExp: +2 } },
@@ -1022,7 +1023,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '少一个人的合影',
   description: '—— 操场 · 拍集体照 ——\n学校拍报名用的班级合影。摄影师架好架子，何梦瑶站在队伍最边上，镜头一举，她往后退了一步。摄影师停了两次，全班都在等，有人小声嘀咕。',
-  requiredAction: ['observe', 'talk'],
+  requiredAction: ['observe', 'talk_student'],
   involvedStudents: [11],
   choices: [
     { text: '让全班就地稍事休息，私下与她沟通拍照意愿', result: '你说不拍也行，单独补一张也行。她看了两眼架子，"我拍吧"。照片里她站在后排，笑得淡，但人在里面。', effect: { cohesion: +3, studentMental: +2, insightExp: +1 } },
@@ -1037,7 +1038,7 @@ export const randomEvents = [
   moodHint: 'neutral',
   title: '三本错题本',
   description: '—— 教室 · 课间 ——\n赵一鸣桌上摞着三本厚厚的错题本，错题全抄，有的用双色笔。可这周小测，四道题和本子上的原题一模一样。你翻本子，那几页页角还是新的，没有复习痕迹。',
-  requiredAction: ['correct_homework', 'talk'],
+  requiredAction: ['correct_homework', 'talk_student'],
   involvedStudents: [6],
   choices: [
     { text: '坐到他身旁抽取一道错题，请他讲授解法以检验吸收率', result: '他讲到一半卡住，说不下去。你说，讲得出来才是真的会。从那以后本子薄了，开始盖住答案重做。这周小测，那四道题他对了一道。', effect: { classGrades: +2, studentMental: +2, insightExp: +1 } },
@@ -1052,7 +1053,7 @@ export const randomEvents = [
   moodHint: 'negative',
   title: '被请出教室',
   description: '—— 办公室走廊 · 第二节课 ——\n语文老师把张昊天推进办公室，"你来教他"。他站在门口低头不进来。门里留着语文老师的声音，"你问他，学这个有什么用"。他抿着嘴不吭声。',
-  requiredAction: ['talk'],
+  requiredAction: ['talk_student'],
   involvedStudents: [10],
   choices: [
     { text: '先让他洗脸冷静情绪，再心平气和了解课堂原委', result: '他半天说，"我就说了句有什么用"。你说有没有用可以谈，语气不行。他沉默一会儿，"行"。你带他回去道歉，他没说话，鞠了个躬。语文老师摆手让他回座位。', effect: { studentMental: +2, cohesion: +1, insightExp: +2 } },
