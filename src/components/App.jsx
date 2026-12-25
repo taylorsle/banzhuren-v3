@@ -19,9 +19,11 @@ import {
 } from './Modals.jsx';
 import { TalkStudentSelectModal, TalkDialogModal } from './TalkModal.jsx';
 import { CallParentSelectModal, CallParentDialogModal } from './CallParentModal.jsx';
-import DevPanel from './DevPanel.jsx';
 import { buildFullRoster, findRosterStudent, isBgStudent } from '../game/bgInteraction.js';
 import { evaluateMilestone } from '../game/milestones.js';
+
+// 开发者面板仅在开发环境按需加载，生产构建直接剔除
+const DevPanel = import.meta.env.DEV ? React.lazy(() => import('./DevPanel.jsx')) : null;
 
 function App() {
   const [gameState, setGameState] = useState(GameState.getInitialState());
@@ -37,8 +39,9 @@ function App() {
   const storyAreaRef = useRef(null);
   const [displayedStoryIds, setDisplayedStoryIds] = useState([]);
 
-  // 开发者面板快捷键：Ctrl+Shift+D
+  // 开发者面板快捷键：Ctrl+Shift+D（仅开发环境注册）
   React.useEffect(() => {
+    if (!import.meta.env.DEV) return;
     const handler = (e) => {
       if (e.ctrlKey && e.shiftKey && (e.key === 'D' || e.key === 'd')) {
         e.preventDefault();
@@ -657,9 +660,11 @@ function App() {
       {/* Toast 通知 */}
       <Toast message={toastMessage} onClose={() => setToastMessage('')} />
 
-      {/* 开发者面板（Ctrl+Shift+D） */}
-      {devPanelOpen && (
-        <DevPanel gameState={gameState} setGameState={setGameState} onClose={() => setDevPanelOpen(false)} />
+      {/* 开发者面板（Ctrl+Shift+D，仅开发环境） */}
+      {import.meta.env.DEV && devPanelOpen && DevPanel && (
+        <React.Suspense fallback={null}>
+          <DevPanel gameState={gameState} setGameState={setGameState} onClose={() => setDevPanelOpen(false)} />
+        </React.Suspense>
       )}
     </div>
   );
