@@ -94,7 +94,7 @@ function runToEnding(seed, strategy, collect) {
         if (st.phase === 'talk' && GS.cancelTalk) st = guard('cancelTalk', () => GS.cancelTalk(st)) || st;
         if (st.phase === 'call_parent' && GS.cancelCallParent) st = guard('cancelCall', () => GS.cancelCallParent(st)) || st;
         if (st.phase === 'class_meeting' && GS.handleClassMeetingTheme) {
-          const themes = Object.keys(GS.classMeetingThemes);
+          const themes = (GS.classMeetingThemes || []).map((x) => x.key);
           st = guard('cm', () => GS.handleClassMeetingTheme(st, themes[0])) || st;
         }
         continue;
@@ -193,7 +193,8 @@ console.log('[4] 谈心端到端关系涟漪');
           const before = { ...t.trustMap };
           t = guard2('endTalk', () => GS.endTalk(t)) || t;
           const moved = [7, 8, 9, 10, 11, 12].filter((p) => (t.trustMap[p] || 0) > (before[p] || 0));
-          ok(t.phase === 'playing', 'endTalk 回到 playing');
+          // endTalk 有约 10% 概率触发谈心后续随机事件而进入 event 相位（gameState.js:3142-3148），属正常分支
+          ok(t.phase === 'playing' || (t.phase === 'event' && !!t.currentEvent), 'endTalk 正常结束谈心（playing 或触发后续事件），实际 phase=' + t.phase);
           ok(moved.length >= 4, '走近苏晚晴带动≥4名羁绊，实际 ' + moved.length + '：' + moved.join(','));
           const rl = t.storyLog.filter((l) => (l.text || '').includes('关系涟漪'));
           ok(rl.length >= 1, '产生关系涟漪叙事，实际 ' + rl.length);
