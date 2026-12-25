@@ -1,5 +1,7 @@
 # 班主任模拟器 · 高三那一年
 
+[![CI](https://github.com/taylorsle/banzhuren-v3/actions/workflows/ci.yml/badge.svg)](https://github.com/taylorsle/banzhuren-v3/actions/workflows/ci.yml)
+
 > 一款以高三班主任为视角的周制行动点文字模拟经营游戏：在 40 周的高三学年里，用有限的行动点管理班级、走近每一名学生、应对层出不穷的事件，陪 56 个学生走完高三这一年。
 
 ![游戏主界面](docs/screenshots/gameplay.png)
@@ -36,7 +38,7 @@ React 18 · Vite 5 · Electron 43 · 原生 JavaScript 状态机 · 手写 CSS �
 
 ## 快速开始
 
-环境：Node.js 18+（开发使用 Node 22）
+环境：Node.js 22.12+（Electron 43 与当前构建依赖的最低要求）
 
 ```bash
 npm install
@@ -47,12 +49,14 @@ npm run build          # 生产构建 → dist/
 
 Windows 下也可直接双击 `启动游戏.bat`：自动执行 `vite build` 并启动 Electron 窗口。
 
-无头回归测试：
+代码检查与无头回归测试（CI 按顺序执行 `npm run lint` → `npm test` → `npm run build`）：
 
 ```bash
-node tests/smoke.mjs         # 40 周全流程冒烟（5 策略 × 3 种子）
+npm run lint                 # ESLint 代码质量检查（全仓 .js/.jsx/.mjs/.cjs，格式化由 Prettier 负责）
+npm test                     # 一键跑完下面三组无头测试，任一失败即返回非零退出码
+node tests/smoke.mjs         # 40 周全流程冒烟（5 策略 × 3 种子，含完整谈心/家校通话子流程与退出码门禁）
 node tests/route2_smoke.mjs  # 大考里程碑 + 关系涟漪链路验证
-node tests/verify_fixes.mjs  # P0 修复运行时断言
+node tests/verify_fixes.mjs  # 引擎修复与事件池 requiredAction 完整性断言
 ```
 
 ## 项目结构
