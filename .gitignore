@@ -8,8 +8,6 @@ release/
 Thumbs.db
 *.log
 
-# 临时构建产物
+# 临时构建产物与本地工具缓存
 dist_healthcheck_tmp/
-
-# WorkBuddy �Ự����
 .workbuddy/
