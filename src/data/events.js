@@ -944,7 +944,7 @@ export const randomEvents = [
 {
   id: 'event_23',
   topics: ['自习纪律', '班级管理', '默契'],
-  moodHint: 'neutral',
+  moodHint: 'negative',
   title: '自习那点动静',
   description: '—— 教室 · 晚自习 ——\n你站后门听了十分钟。自习纪律这周肉眼可见地松——不是谁带头闹，是大家默契地压低了声音各聊各的。值日的苏晚晴敲了两回桌子，没人真当回事。她回到座位，把值日牌转了个面。',
   requiredAction: ['class_meeting'],
